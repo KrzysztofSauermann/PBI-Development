@@ -493,15 +493,15 @@
       <!-- ==================== TAB 6: ACTION LOG & ANALYTICS ==================== -->
       <section class="panel" id="panel-logs" role="tabpanel" aria-labelledby="tab-btn-logs" hidden>
         <div class="section-head" style="margin-block-start:0">
-          <h2>Statystyki narzędzi (MCP-style tool calls)</h2>
+          <h2>Statystyki narzędzi <span class="badge badge-teal" id="logLedgerBadge">Stały rejestr (tool_stats.json)</span></h2>
           <div class="btn-row">
             <select id="logStatsDays" class="compact-select" aria-label="Zakres czasu statystyk">
-              <option value="">Cała historia</option>
+              <option value="">Stałe (cała historia)</option>
               <option value="7">Ostatnie 7 dni</option>
               <option value="30">Ostatnie 30 dni</option>
             </select>
             <button type="button" class="btn btn-sm" id="btnReloadLogs">↻ Odśwież</button>
-            <button type="button" class="btn btn-sm btn-danger" id="btnClearLogs">Wyczyść log</button>
+            <button type="button" class="btn btn-sm btn-danger" id="btnClearLogs">Wyczyść dziennik (zachowaj statystyki)</button>
           </div>
         </div>
 
@@ -519,9 +519,10 @@
           <div class="stack-col">
             <div class="card">
               <div class="card-head">
-                <h3>Kto wywołuje narzędzia (Aktorzy &amp; Powierzchnie)</h3>
+                <h3>Kto wywołuje narzędzia &amp; Trend miesięczny</h3>
               </div>
               <div id="actorBreakdownBox"></div>
+              <div id="monthlyTrendBox" style="margin-block-start:0.6rem"></div>
             </div>
 
             <div class="card">

@@ -32,6 +32,9 @@ _CURRENT_ACTION: ContextVar[ActionContext | None] = ContextVar("pbi_current_acti
 _CLI_ACTOR_OVERRIDE: ContextVar[str | None] = ContextVar("pbi_cli_actor_override", default=None)
 
 ACTION_LOG_REL = Path("logs") / "actions" / "actions.jsonl"
+TOOL_STATS_REL = Path("logs") / "actions" / "tool_stats.json"
+DEFAULT_MAX_LOG_BYTES = 5 * 1024 * 1024  # 5 MB automatic rotation for raw events
+_DORMANT_DAYS_THRESHOLD = 30
 
 # Tools that touch security/auth state — arguments are replaced with safe minimal metadata only.
 _SECURITY_MINIMAL_TOOLS = frozenset(
@@ -148,6 +151,181 @@ def action_log_path(project_root: Path) -> Path:
     if override:
         return Path(override).expanduser().resolve()
     return project_root.resolve() / ACTION_LOG_REL
+
+
+def tool_stats_path(project_root: Path) -> Path:
+    """Return path to the permanent cumulative tool-usage stats file (`tool_stats.json`)."""
+    override = os.environ.get("PBI_TOOL_STATS_PATH", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    log_override = os.environ.get("PBI_ACTION_LOG_PATH", "").strip()
+    if log_override:
+        p = Path(log_override).expanduser().resolve()
+        return p.with_name(f"{p.stem}_stats.json")
+    return project_root.resolve() / TOOL_STATS_REL
+
+
+def _empty_stats_ledger(now_iso: str = "") -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "tracking_since_utc": now_iso,
+        "updated_at_utc": now_iso,
+        "total_calls": 0,
+        "ok_calls": 0,
+        "failed_calls": 0,
+        "interrupted_calls": 0,
+        "agent_calls": 0,
+        "human_calls": 0,
+        "automation_calls": 0,
+        "by_actor": {},
+        "by_actor_detail": {},
+        "by_surface": {},
+        "by_category": {},
+        "by_month": {},
+        "tools": {},
+    }
+
+
+def _apply_event_to_ledger(ledger: dict[str, Any], ev: dict[str, Any]) -> None:
+    ts = str(ev.get("timestamp_utc") or "")
+    month = ts[:7] if len(ts) >= 7 else "unknown"
+    tool = str(ev.get("tool") or "unknown")
+    cat = str(ev.get("category") or tool_category(tool))
+    status = str(ev.get("status") or "ok")
+    actor = str(ev.get("actor") or "unknown")
+    actor_detail = str(ev.get("actor_detail") or actor)
+    surface = str(ev.get("surface") or "cli")
+    dur = max(0, int(ev.get("duration_ms") or 0))
+
+    if not ledger.get("tracking_since_utc") or (ts and ts < str(ledger["tracking_since_utc"])):
+        ledger["tracking_since_utc"] = ts
+    if ts and ts >= str(ledger.get("updated_at_utc") or ""):
+        ledger["updated_at_utc"] = ts
+
+    ledger["total_calls"] = int(ledger.get("total_calls", 0)) + 1
+    if status == "ok":
+        ledger["ok_calls"] = int(ledger.get("ok_calls", 0)) + 1
+    elif status == "interrupted":
+        ledger["interrupted_calls"] = int(ledger.get("interrupted_calls", 0)) + 1
+    else:
+        ledger["failed_calls"] = int(ledger.get("failed_calls", 0)) + 1
+
+    if actor == "agent":
+        ledger["agent_calls"] = int(ledger.get("agent_calls", 0)) + 1
+    elif actor == "automation":
+        ledger["automation_calls"] = int(ledger.get("automation_calls", 0)) + 1
+    else:
+        ledger["human_calls"] = int(ledger.get("human_calls", 0)) + 1
+
+    for bucket_key, key_val in (
+        ("by_actor", actor),
+        ("by_actor_detail", actor_detail),
+        ("by_surface", surface),
+        ("by_category", cat),
+    ):
+        d = ledger.setdefault(bucket_key, {})
+        d[key_val] = int(d.get(key_val, 0)) + 1
+
+    m_bucket = ledger.setdefault("by_month", {}).setdefault(
+        month, {"calls": 0, "ok": 0, "failed": 0, "agent_calls": 0}
+    )
+    m_bucket["calls"] = int(m_bucket.get("calls", 0)) + 1
+    if status == "ok":
+        m_bucket["ok"] = int(m_bucket.get("ok", 0)) + 1
+    elif status == "failed":
+        m_bucket["failed"] = int(m_bucket.get("failed", 0)) + 1
+    if actor == "agent":
+        m_bucket["agent_calls"] = int(m_bucket.get("agent_calls", 0)) + 1
+
+    t_entry = ledger.setdefault("tools", {}).setdefault(
+        tool,
+        {
+            "tool": tool,
+            "category": cat,
+            "calls": 0,
+            "ok": 0,
+            "failed": 0,
+            "agent_calls": 0,
+            "human_calls": 0,
+            "automation_calls": 0,
+            "total_duration_ms": 0,
+            "max_ms": 0,
+            "first_used_utc": ts,
+            "last_used_utc": ts,
+            "by_surface": {},
+            "by_month": {},
+        },
+    )
+    t_entry["category"] = cat
+    t_entry["calls"] = int(t_entry.get("calls", 0)) + 1
+    if status == "ok":
+        t_entry["ok"] = int(t_entry.get("ok", 0)) + 1
+    elif status == "failed":
+        t_entry["failed"] = int(t_entry.get("failed", 0)) + 1
+    if actor == "agent":
+        t_entry["agent_calls"] = int(t_entry.get("agent_calls", 0)) + 1
+    elif actor == "automation":
+        t_entry["automation_calls"] = int(t_entry.get("automation_calls", 0)) + 1
+    else:
+        t_entry["human_calls"] = int(t_entry.get("human_calls", 0)) + 1
+
+    t_entry["total_duration_ms"] = int(t_entry.get("total_duration_ms", 0)) + dur
+    t_entry["max_ms"] = max(int(t_entry.get("max_ms", 0)), dur)
+    if ts:
+        if not t_entry.get("first_used_utc") or ts < str(t_entry["first_used_utc"]):
+            t_entry["first_used_utc"] = ts
+        if ts >= str(t_entry.get("last_used_utc") or ""):
+            t_entry["last_used_utc"] = ts
+
+    surf_d = t_entry.setdefault("by_surface", {})
+    surf_d[surface] = int(surf_d.get(surface, 0)) + 1
+    t_month = t_entry.setdefault("by_month", {})
+    t_month[month] = int(t_month.get(month, 0)) + 1
+
+
+def _load_stats_ledger(stats_file: Path) -> dict[str, Any] | None:
+    if not stats_file.is_file():
+        return None
+    try:
+        data = json.loads(stats_file.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _save_stats_ledger(stats_file: Path, ledger: dict[str, Any]) -> None:
+    stats_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = stats_file.with_name(f".{stats_file.name}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        tmp.write_text(json.dumps(ledger, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, stats_file)
+    finally:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+
+
+def _rotate_log_if_needed(log_file: Path) -> None:
+    raw_limit = os.environ.get("PBI_ACTION_LOG_MAX_BYTES", "").strip()
+    max_bytes = (
+        int(raw_limit) if raw_limit.isdigit() and int(raw_limit) > 0 else DEFAULT_MAX_LOG_BYTES
+    )
+    try:
+        if log_file.is_file() and log_file.stat().st_size >= max_bytes:
+            prev = log_file.with_name(f"{log_file.stem}.prev{log_file.suffix}")
+            os.replace(log_file, prev)
+    except OSError:
+        pass
+
+
+def _days_since_iso(ts_raw: str) -> int | None:
+    if not ts_raw:
+        return None
+    try:
+        ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+        delta = datetime.now(UTC) - ts
+        return max(0, int(delta.total_seconds() // 86400))
+    except ValueError:
+        return None
 
 
 def tool_category(tool: str) -> str:
@@ -375,10 +553,16 @@ def append_action_event(
 
     try:
         log_file = action_log_path(project_root)
+        stats_file = tool_stats_path(project_root)
         log_file.parent.mkdir(parents=True, exist_ok=True)
         line = json.dumps(event, ensure_ascii=False) + "\n"
-        with _WRITE_LOCK, log_file.open("a", encoding="utf-8") as fh:
-            fh.write(line)
+        with _WRITE_LOCK:
+            _rotate_log_if_needed(log_file)
+            with log_file.open("a", encoding="utf-8") as fh:
+                fh.write(line)
+            ledger = _load_stats_ledger(stats_file) or _empty_stats_ledger(event["timestamp_utc"])
+            _apply_event_to_ledger(ledger, event)
+            _save_stats_ledger(stats_file, ledger)
     except OSError:
         # Never fail user/agent operations due to telemetry disk write errors.
         pass
@@ -571,96 +755,183 @@ def compute_action_stats(
     *,
     since_days: int | None = None,
     registered_tools: list[str] | None = None,
+    dormant_days: int = _DORMANT_DAYS_THRESHOLD,
 ) -> dict[str, Any]:
-    """Aggregate tool-usage analytics, actor/surface breakdowns, failures, and unused tools."""
-    events = read_action_events(project_root, since_days=since_days, newest_first=False)
-    total = len(events)
-    ok_count = sum(1 for e in events if e.get("status") == "ok")
-    failed_count = sum(1 for e in events if e.get("status") == "failed")
-    agent_count = sum(1 for e in events if e.get("actor") == "agent")
+    """Aggregate tool-usage analytics, monthly trends, failures, dormant & unused tools.
 
-    by_tool_raw: dict[str, dict[str, Any]] = {}
-    by_actor: Counter[str] = Counter()
-    by_actor_detail: Counter[str] = Counter()
-    by_surface: Counter[str] = Counter()
-    by_category: Counter[str] = Counter()
-    recent_errors: list[dict[str, Any]] = []
+    When `since_days` is None (default), lifetime totals come from the permanent
+    `logs/actions/tool_stats.json` ledger (surviving log clears and rotation).
+    When `since_days` is set, windowed stats are computed from `actions.jsonl`.
+    """
+    catalog = known_tool_catalog(registered_tools)
+    stats_file = tool_stats_path(project_root)
+    recent_events = read_action_events(
+        project_root, since_days=since_days, newest_first=False
+    )
 
-    for ev in events:
-        t = str(ev.get("tool") or "unknown")
-        st = str(ev.get("status") or "ok")
-        dur = int(ev.get("duration_ms") or 0)
-        ts = str(ev.get("timestamp_utc") or "")
-        cat = str(ev.get("category") or tool_category(t))
+    recent_errors = [
+        {
+            "timestamp_utc": str(ev.get("timestamp_utc") or ""),
+            "tool": str(ev.get("tool") or "unknown"),
+            "actor": ev.get("actor_detail") or ev.get("actor"),
+            "surface": ev.get("surface"),
+            "error_type": ev.get("error_type"),
+            "error": ev.get("error"),
+        }
+        for ev in recent_events
+        if ev.get("status") == "failed"
+    ]
 
-        by_actor[str(ev.get("actor") or "unknown")] += 1
-        by_actor_detail[str(ev.get("actor_detail") or ev.get("actor") or "unknown")] += 1
-        by_surface[str(ev.get("surface") or "cli")] += 1
-        by_category[cat] += 1
+    use_permanent = since_days is None
+    ledger: dict[str, Any] | None = _load_stats_ledger(stats_file) if use_permanent else None
 
-        bucket = by_tool_raw.setdefault(
-            t,
-            {
-                "tool": t,
-                "category": cat,
-                "calls": 0,
-                "ok": 0,
-                "failed": 0,
-                "agent_calls": 0,
-                "durations": [],
-                "last_used_utc": "",
-            },
+    # Auto-backfill ledger from actions.jsonl if ledger does not exist yet
+    if use_permanent and ledger is None and recent_events:
+        ledger = _empty_stats_ledger()
+        for ev in recent_events:
+            _apply_event_to_ledger(ledger, ev)
+        try:
+            with _WRITE_LOCK:
+                _save_stats_ledger(stats_file, ledger)
+        except OSError:
+            pass
+
+    if use_permanent and ledger is not None:
+        total = int(ledger.get("total_calls", 0))
+        ok_count = int(ledger.get("ok_calls", 0))
+        failed_count = int(ledger.get("failed_calls", 0))
+        agent_count = int(ledger.get("agent_calls", 0))
+
+        tool_rows: list[dict[str, Any]] = []
+        used_set: set[str] = set()
+        dormant_tools: list[dict[str, Any]] = []
+
+        for t_name, entry in (ledger.get("tools") or {}).items():
+            used_set.add(t_name)
+            calls = int(entry.get("calls", 0))
+            ok_c = int(entry.get("ok", 0))
+            fail_c = int(entry.get("failed", 0))
+            tot_ms = int(entry.get("total_duration_ms", 0))
+            avg_ms = round(tot_ms / calls, 1) if calls else 0.0
+            last_ts = str(entry.get("last_used_utc") or "")
+            days_ago = _days_since_iso(last_ts)
+            row = {
+                "tool": t_name,
+                "category": str(entry.get("category") or tool_category(t_name)),
+                "calls": calls,
+                "ok": ok_c,
+                "failed": fail_c,
+                "success_rate_pct": round((ok_c / calls) * 100, 1) if calls else 0.0,
+                "agent_calls": int(entry.get("agent_calls", 0)),
+                "human_calls": int(entry.get("human_calls", 0)),
+                "automation_calls": int(entry.get("automation_calls", 0)),
+                "avg_ms": avg_ms,
+                "max_ms": int(entry.get("max_ms", 0)),
+                "first_used_utc": str(entry.get("first_used_utc") or ""),
+                "last_used_utc": last_ts,
+                "days_since_last_used": days_ago,
+                "by_surface": dict(entry.get("by_surface") or {}),
+            }
+            tool_rows.append(row)
+            if days_ago is not None and days_ago >= dormant_days:
+                dormant_tools.append(
+                    {
+                        "tool": t_name,
+                        "calls": calls,
+                        "last_used_utc": last_ts,
+                        "days_since_last_used": days_ago,
+                    }
+                )
+
+        tool_rows.sort(key=lambda r: (-r["calls"], r["tool"]))
+        dormant_tools.sort(key=lambda r: (-int(r["days_since_last_used"]), r["tool"]))
+        unused_tools = [t for t in catalog if t not in used_set]
+
+        by_actor = dict(
+            sorted((ledger.get("by_actor") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
         )
-        bucket["calls"] += 1
-        if st == "ok":
-            bucket["ok"] += 1
-        elif st == "failed":
-            bucket["failed"] += 1
-            recent_errors.append(
-                {
-                    "timestamp_utc": ts,
-                    "tool": t,
-                    "actor": ev.get("actor_detail") or ev.get("actor"),
-                    "surface": ev.get("surface"),
-                    "error_type": ev.get("error_type"),
-                    "error": ev.get("error"),
-                }
-            )
-        if ev.get("actor") == "agent":
-            bucket["agent_calls"] += 1
-        bucket["durations"].append(dur)
-        if ts > bucket["last_used_utc"]:
-            bucket["last_used_utc"] = ts
+        by_actor_detail = dict(
+            sorted((ledger.get("by_actor_detail") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+        )
+        by_surface = dict(
+            sorted((ledger.get("by_surface") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+        )
+        by_category = dict(
+            sorted((ledger.get("by_category") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+        )
+        by_month = dict(sorted((ledger.get("by_month") or {}).items()))
 
-    tool_rows: list[dict[str, Any]] = []
-    for bucket in by_tool_raw.values():
-        durs = sorted(bucket["durations"])
-        avg_ms = round(sum(durs) / len(durs), 1) if durs else 0.0
-        p95_idx = min(len(durs) - 1, int(len(durs) * 0.95)) if durs else 0
-        p95_ms = durs[p95_idx] if durs else 0
-        calls = bucket["calls"]
+        return {
+            "source": "permanent_ledger",
+            "stats_file": str(stats_file),
+            "log_file": str(action_log_path(project_root)),
+            "tracking_since_utc": str(ledger.get("tracking_since_utc") or ""),
+            "updated_at_utc": str(ledger.get("updated_at_utc") or ""),
+            "since_days": None,
+            "total_calls": total,
+            "ok_calls": ok_count,
+            "failed_calls": failed_count,
+            "success_rate_pct": round((ok_count / total) * 100, 1) if total else 0.0,
+            "agent_calls": agent_count,
+            "unique_tools_used": len(used_set),
+            "total_catalog_tools": len(catalog),
+            "unused_tools_count": len(unused_tools),
+            "dormant_tools_count": len(dormant_tools),
+            "tools": tool_rows,
+            "unused_tools": unused_tools,
+            "dormant_tools": dormant_tools,
+            "by_actor": by_actor,
+            "by_actor_detail": by_actor_detail,
+            "by_surface": by_surface,
+            "by_category": by_category,
+            "by_month": by_month,
+            "recent_errors": list(reversed(recent_errors[-15:])),
+        }
+
+    # Windowed mode (`since_days` set) or completely empty workspace
+    temp_ledger = _empty_stats_ledger()
+    for ev in recent_events:
+        _apply_event_to_ledger(temp_ledger, ev)
+
+    total = int(temp_ledger["total_calls"])
+    ok_count = int(temp_ledger["ok_calls"])
+    failed_count = int(temp_ledger["failed_calls"])
+    agent_count = int(temp_ledger["agent_calls"])
+    tool_rows = []
+    used_set = set()
+    for t_name, entry in temp_ledger["tools"].items():
+        used_set.add(t_name)
+        calls = int(entry["calls"])
+        ok_c = int(entry["ok"])
+        last_ts = str(entry.get("last_used_utc") or "")
         tool_rows.append(
             {
-                "tool": bucket["tool"],
-                "category": bucket["category"],
+                "tool": t_name,
+                "category": str(entry.get("category") or tool_category(t_name)),
                 "calls": calls,
-                "ok": bucket["ok"],
-                "failed": bucket["failed"],
-                "success_rate_pct": round((bucket["ok"] / calls) * 100, 1) if calls else 0.0,
-                "agent_calls": bucket["agent_calls"],
-                "avg_ms": avg_ms,
-                "p95_ms": p95_ms,
-                "last_used_utc": bucket["last_used_utc"],
+                "ok": ok_c,
+                "failed": int(entry["failed"]),
+                "success_rate_pct": round((ok_c / calls) * 100, 1) if calls else 0.0,
+                "agent_calls": int(entry["agent_calls"]),
+                "human_calls": int(entry["human_calls"]),
+                "automation_calls": int(entry["automation_calls"]),
+                "avg_ms": round(int(entry["total_duration_ms"]) / calls, 1) if calls else 0.0,
+                "max_ms": int(entry["max_ms"]),
+                "first_used_utc": str(entry.get("first_used_utc") or ""),
+                "last_used_utc": last_ts,
+                "days_since_last_used": _days_since_iso(last_ts),
+                "by_surface": dict(entry.get("by_surface") or {}),
             }
         )
     tool_rows.sort(key=lambda r: (-r["calls"], r["tool"]))
-
-    catalog = known_tool_catalog(registered_tools)
-    used_set = set(by_tool_raw.keys())
     unused_tools = [t for t in catalog if t not in used_set]
 
     return {
+        "source": "windowed_log" if since_days is not None else "permanent_ledger",
+        "stats_file": str(stats_file),
         "log_file": str(action_log_path(project_root)),
+        "tracking_since_utc": str(temp_ledger.get("tracking_since_utc") or ""),
+        "updated_at_utc": str(temp_ledger.get("updated_at_utc") or ""),
         "since_days": since_days,
         "total_calls": total,
         "ok_calls": ok_count,
@@ -670,20 +941,33 @@ def compute_action_stats(
         "unique_tools_used": len(used_set),
         "total_catalog_tools": len(catalog),
         "unused_tools_count": len(unused_tools),
+        "dormant_tools_count": 0,
         "tools": tool_rows,
         "unused_tools": unused_tools,
-        "by_actor": dict(by_actor.most_common()),
-        "by_actor_detail": dict(by_actor_detail.most_common()),
-        "by_surface": dict(by_surface.most_common()),
-        "by_category": dict(by_category.most_common()),
+        "dormant_tools": [],
+        "by_actor": dict(Counter(temp_ledger["by_actor"]).most_common()),
+        "by_actor_detail": dict(Counter(temp_ledger["by_actor_detail"]).most_common()),
+        "by_surface": dict(Counter(temp_ledger["by_surface"]).most_common()),
+        "by_category": dict(Counter(temp_ledger["by_category"]).most_common()),
+        "by_month": dict(sorted(temp_ledger["by_month"].items())),
         "recent_errors": list(reversed(recent_errors[-15:])),
     }
 
 
-def clear_action_log(project_root: Path) -> bool:
-    """Truncate/delete the local `logs/actions/actions.jsonl` file."""
+def clear_action_log(project_root: Path, *, reset_stats: bool = False) -> bool:
+    """Clear `actions.jsonl` (keeping permanent `tool_stats.json` unless `reset_stats=True`)."""
+    removed = False
     log_file = action_log_path(project_root)
     if log_file.is_file():
         log_file.unlink()
-        return True
-    return False
+        removed = True
+    prev_file = log_file.with_name(f"{log_file.stem}.prev{log_file.suffix}")
+    if prev_file.is_file():
+        prev_file.unlink()
+        removed = True
+    if reset_stats:
+        stats_file = tool_stats_path(project_root)
+        if stats_file.is_file():
+            stats_file.unlink()
+            removed = True
+    return removed

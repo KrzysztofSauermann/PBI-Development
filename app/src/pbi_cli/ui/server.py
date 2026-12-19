@@ -340,8 +340,9 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
             body = self._read_json()
 
             if path == "/api/logs/clear":
-                cleared = clear_action_log(root)
-                self._send_json({"cleared": cleared})
+                reset_stats = bool(body.get("reset_stats", False))
+                cleared = clear_action_log(root, reset_stats=reset_stats)
+                self._send_json({"cleared": cleared, "reset_stats": reset_stats})
                 return
 
             if path == "/api/run":

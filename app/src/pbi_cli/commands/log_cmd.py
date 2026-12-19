@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Annotated
 
+import polars as pl
 import typer
 from rich.console import Console
 from rich.markup import escape
@@ -15,8 +17,12 @@ from pbi_cli.action_log import (
     clear_action_log,
     compute_action_stats,
     read_action_events,
+    tool_stats_path,
 )
-from pbi_cli.config import find_project_root
+from pbi_cli.config import find_project_root, load_settings
+from pbi_cli.context import RunContext
+from pbi_cli.io_utils import resolve_path
+from pbi_cli.writers.builtin import write_csv, write_xlsx
 
 console = Console()
 log_app = typer.Typer(
@@ -127,24 +133,114 @@ def log_tail(
 @log_app.command("stats")
 def log_stats(
     days: Annotated[
-        int | None, typer.Option("--days", "-d", help="Analyze events from the last N days.")
+        int | None,
+        typer.Option(
+            "--days",
+            "-d",
+            help="Analyze only events from the last N days (omit for permanent lifetime stats).",
+        ),
+    ] = None,
+    dormant_days: Annotated[
+        int,
+        typer.Option(
+            "--dormant-days",
+            help="Flag previously used tools not invoked for at least N days.",
+        ),
+    ] = 30,
+    export: Annotated[
+        Path | None,
+        typer.Option(
+            "--export",
+            "-o",
+            help="Optional XLSX or CSV output path to export tool-usage stats (e.g. for Power BI).",
+        ),
     ] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Emit machine-readable JSON analytics.")
     ] = False,
 ) -> None:
-    """Show tool usage statistics, actor breakdown, error hotspots, and UNUSED tools."""
+    """Show permanent tool usage statistics, monthly trends, dormant & UNUSED tools."""
     from pbi_cli.main import collect_registered_tool_names, create_app
 
     root = find_project_root()
     registered = collect_registered_tool_names(create_app())
-    stats = compute_action_stats(root, since_days=days, registered_tools=registered)
+    stats = compute_action_stats(
+        root,
+        since_days=days,
+        registered_tools=registered,
+        dormant_days=dormant_days,
+    )
+
+    if export is not None:
+        all_rows = [
+            {
+                "tool": r["tool"],
+                "category": r["category"],
+                "status": "used",
+                "calls": r["calls"],
+                "ok": r["ok"],
+                "failed": r["failed"],
+                "success_rate_pct": r["success_rate_pct"],
+                "agent_calls": r["agent_calls"],
+                "human_calls": r["human_calls"],
+                "automation_calls": r["automation_calls"],
+                "avg_ms": r["avg_ms"],
+                "first_used_utc": r["first_used_utc"],
+                "last_used_utc": r["last_used_utc"],
+                "days_since_last_used": r["days_since_last_used"],
+            }
+            for r in stats["tools"]
+        ] + [
+            {
+                "tool": t,
+                "category": t.split(".")[1] if "." in t else "other",
+                "status": "unused",
+                "calls": 0,
+                "ok": 0,
+                "failed": 0,
+                "success_rate_pct": 0.0,
+                "agent_calls": 0,
+                "human_calls": 0,
+                "automation_calls": 0,
+                "avg_ms": 0.0,
+                "first_used_utc": "",
+                "last_used_utc": "",
+                "days_since_last_used": None,
+            }
+            for t in stats["unused_tools"]
+        ]
+        df = pl.DataFrame(all_rows)
+        dest = resolve_path(export, root)
+        settings, env = load_settings(root)
+        ctx = RunContext(
+            project_root=root,
+            pipeline_dir=root,
+            pipeline_name="log_stats",
+            run_id="log_stats",
+            settings=settings,
+            env=env,
+        )
+        if dest.suffix.lower() == ".csv":
+            write_csv(df, dest, ctx, separator=";", encoding="utf-8-sig")
+        else:
+            if dest.suffix.lower() != ".xlsx":
+                dest = dest.with_suffix(".xlsx")
+            write_xlsx(df, dest, ctx, sheet_name="tool_stats", table_name="tool_stats")
+        if not json_output:
+            console.print(
+                f"[green]Wyeksportowano statystyki narzędzi:[/green] {dest}", soft_wrap=True
+            )
 
     if json_output:
         typer.echo(json.dumps(stats, indent=2, ensure_ascii=False))
         return
 
-    period = f"ostatnie {days} dni" if days else "cała historia"
+    since_txt = str(stats.get("tracking_since_utc") or "")[:10]
+    period = (
+        f"ostatnie {days} dni"
+        if days
+        else (f"stałe statystyki od {since_txt}" if since_txt else "stałe statystyki")
+    )
     console.print(
         f"[bold]Statystyki narzędzi ({period}):[/bold] "
         f"łącznie [cyan]{stats['total_calls']}[/cyan] akcji · "
@@ -155,7 +251,7 @@ def log_stats(
     )
 
     if stats["tools"]:
-        tbl = Table(title="Najczęściej używane narzędzia (MCP-style tool calls)")
+        tbl = Table(title="Najczęściej używane narzędzia (stały rejestr tool_stats.json)")
         tbl.add_column("Tool", style="cyan")
         tbl.add_column("Kategoria", style="dim")
         tbl.add_column("Wywołania", justify="right")
@@ -163,10 +259,14 @@ def log_stats(
         tbl.add_column("Błędy", justify="right")
         tbl.add_column("Agenci", justify="right")
         tbl.add_column("Śr. ms", justify="right")
-        tbl.add_column("Ostatnio (UTC)", style="dim")
+        tbl.add_column("Ostatnio", style="dim")
 
         for row in stats["tools"]:
             err_cell = f"[red]{row['failed']}[/red]" if row["failed"] else "0"
+            d_ago = row.get("days_since_last_used")
+            last_str = str(row["last_used_utc"])[:10]
+            if d_ago is not None:
+                last_str = f"{last_str} ({d_ago}d)"
             tbl.add_row(
                 escape(row["tool"]),
                 escape(row["category"]),
@@ -175,20 +275,38 @@ def log_stats(
                 err_cell,
                 str(row["agent_calls"]),
                 str(row["avg_ms"]),
-                str(row["last_used_utc"])[:19].replace("T", " "),
+                last_str,
             )
         console.print(tbl)
+
+    if stats.get("by_month"):
+        months_txt = ", ".join(
+            f"{m}: {d['calls']} (agenci: {d.get('agent_calls', 0)})"
+            for m, d in stats["by_month"].items()
+        )
+        console.print(f"\n[bold]Miesiące:[/bold] {escape(months_txt)}", soft_wrap=True)
 
     if stats["by_actor_detail"]:
         actors_txt = ", ".join(f"{k}: {v}" for k, v in stats["by_actor_detail"].items())
         surfaces_txt = ", ".join(f"{k}: {v}" for k, v in stats["by_surface"].items())
-        console.print(f"\n[bold]Aktorzy:[/bold] {escape(actors_txt)}")
+        console.print(f"[bold]Aktorzy:[/bold] {escape(actors_txt)}")
         console.print(f"[bold]Powierzchnie:[/bold] {escape(surfaces_txt)}")
+
+    dormant = stats.get("dormant_tools") or []
+    if dormant:
+        dormant_txt = ", ".join(
+            f"{d['tool']} ({d['days_since_last_used']}d temu)" for d in dormant
+        )
+        console.print(
+            f"\n[bold yellow]Dawno nieużywane (>= {dormant_days} dni):[/bold yellow] "
+            + escape(dormant_txt),
+            soft_wrap=True,
+        )
 
     unused = stats["unused_tools"]
     if unused:
         console.print(
-            f"\n[bold yellow]Nieużywane narzędzia ({len(unused)}):[/bold yellow] "
+            f"\n[bold yellow]Nigdy nieużywane narzędzia ({len(unused)}):[/bold yellow] "
             + escape(", ".join(unused)),
             soft_wrap=True,
         )
@@ -210,18 +328,35 @@ def log_clear(
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="Confirm clearing the local action log file.")
     ] = False,
+    reset_stats: Annotated[
+        bool,
+        typer.Option(
+            "--reset-stats",
+            help="Also reset permanent cumulative `tool_stats.json` (kept intact by default).",
+        ),
+    ] = False,
 ) -> None:
-    """Clear the local `logs/actions/actions.jsonl` file."""
+    """Clear `actions.jsonl` (preserves permanent `tool_stats.json` unless `--reset-stats`)."""
     root = find_project_root()
     if not yes:
         console.print(
-            "[yellow]Podaj flagę `--yes`, aby wyczyścić lokalny plik logu akcji.[/yellow]"
+            "[yellow]Podaj flagę `--yes`, aby wyczyścić szczegółowy dziennik akcji.[/yellow]"
         )
         raise typer.Exit(code=1)
-    removed = clear_action_log(root)
+    removed = clear_action_log(root, reset_stats=reset_stats)
     if removed:
         console.print(
-            f"[green]Wyczyszczono log akcji:[/green] {action_log_path(root)}", soft_wrap=True
+            f"[green]Wyczyszczono dziennik akcji:[/green] {action_log_path(root)}", soft_wrap=True
         )
+        if reset_stats:
+            console.print(
+                f"[yellow]Zresetowano też stałe statystyki:[/yellow] {tool_stats_path(root)}",
+                soft_wrap=True,
+            )
+        else:
+            console.print(
+                f"[dim]Stałe statystyki użycia narzędzi zachowano w: {tool_stats_path(root)}[/dim]",
+                soft_wrap=True,
+            )
     else:
         console.print("[dim]Plik logu akcji jeszcze nie istnieje.[/dim]")

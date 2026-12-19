@@ -16,6 +16,7 @@ from pbi_cli.action_log import (
     compute_action_stats,
     read_action_events,
     scrub_text,
+    tool_stats_path,
 )
 from pbi_cli.main import collect_registered_tool_names, create_app
 from pbi_cli.ui.server import create_ui_server
@@ -191,7 +192,7 @@ def test_ui_actions_log_and_expose_log_stats_endpoints(isolated_root: Path) -> N
         raw_log = action_log_path(isolated_root).read_text(encoding="utf-8")
         assert "TopSecretPwd" not in raw_log
 
-        # 4. Clear log via UI API
+        # 4. Clear log via UI API (default keeps permanent tool_stats.json intact!)
         req_clr = urllib.request.Request(
             f"{base}/api/logs/clear",
             data=b"{}",
@@ -201,9 +202,51 @@ def test_ui_actions_log_and_expose_log_stats_endpoints(isolated_root: Path) -> N
         with urllib.request.urlopen(req_clr, timeout=5) as resp:
             assert json.loads(resp.read().decode("utf-8"))["cleared"] is True
         assert read_action_events(isolated_root) == []
-        empty_stats = compute_action_stats(isolated_root)
-        assert empty_stats["total_calls"] == 0
+        persisted_stats = compute_action_stats(isolated_root)
+        assert persisted_stats["source"] == "permanent_ledger"
+        assert persisted_stats["total_calls"] == 2
+
+        # Explicit reset_stats=True resets permanent stats as well
+        req_rst = urllib.request.Request(
+            f"{base}/api/logs/clear",
+            data=json.dumps({"reset_stats": True}).encode("utf-8"),
+            headers={"X-PBI-Token": token, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req_rst, timeout=5) as resp:
+            assert json.loads(resp.read().decode("utf-8"))["reset_stats"] is True
+        assert compute_action_stats(isolated_root)["total_calls"] == 0
     finally:
         srv.shutdown()
         srv.server_close()
         thread.join(timeout=2)
+
+
+def test_permanent_stats_survive_rotation_clear_and_export(
+    isolated_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Force very small rotation threshold so actions.jsonl rotates multiple times
+    monkeypatch.setenv("PBI_ACTION_LOG_MAX_BYTES", "200")
+    runner = CliRunner()
+    app = create_app()
+
+    for _ in range(4):
+        assert runner.invoke(app, ["--actor", "github-copilot", "doctor"]).exit_code == 0
+
+    # Even after rotation + `pbi log clear --yes`, permanent tool_stats.json retains all 4 calls
+    assert runner.invoke(app, ["log", "clear", "--yes"]).exit_code == 0
+    assert read_action_events(isolated_root) == []
+    assert tool_stats_path(isolated_root).is_file()
+
+    stats = compute_action_stats(isolated_root)
+    assert stats["total_calls"] == 4
+    assert stats["agent_calls"] == 4
+    assert stats["tools"][0]["tool"] == "pbi.doctor"
+    assert stats["tools"][0]["calls"] == 4
+    assert len(stats["by_month"]) == 1
+
+    # Export stats to Excel for Power BI analysis
+    export_xlsx = isolated_root / "data" / "03_curated" / "cli_usage_stats.xlsx"
+    res = runner.invoke(app, ["log", "stats", "--export", str(export_xlsx)])
+    assert res.exit_code == 0
+    assert export_xlsx.is_file()

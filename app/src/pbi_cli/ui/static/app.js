@@ -904,6 +904,13 @@
   }
 
   function renderLogStats(stats) {
+    const ledgerBadge = document.getElementById('logLedgerBadge');
+    if (ledgerBadge) {
+      const since = String(stats.tracking_since_utc || '').slice(0, 10);
+      ledgerBadge.textContent = stats.since_days
+        ? `Okno: ostatnie ${stats.since_days} dni`
+        : (since ? `Stały rejestr od ${since}` : 'Stały rejestr (tool_stats.json)');
+    }
     const cards = [
       { num: stats.total_calls, lbl: 'Łącznie wywołań narzędzi', cls: '' },
       { num: `${stats.success_rate_pct}%`, lbl: `Sukces (${stats.ok_calls} ok)`, cls: 'teal' },
@@ -925,6 +932,9 @@
       const maxCalls = Math.max(...stats.tools.map((t) => t.calls), 1);
       const rows = stats.tools.map((t) => {
         const pct = Math.max(6, Math.round((t.calls / maxCalls) * 100));
+        const lastTxt = t.days_since_last_used !== null && t.days_since_last_used !== undefined
+          ? `${String(t.last_used_utc || '').slice(0, 10)} (${t.days_since_last_used}d)`
+          : String(t.last_used_utc || '').slice(0, 10);
         return `
           <tr>
             <td><code>${esc(t.tool)}</code> <span class="hint">${esc(t.category)}</span></td>
@@ -932,10 +942,11 @@
             <td>${t.success_rate_pct}%</td>
             <td>${t.agent_calls}</td>
             <td>${t.avg_ms} ms</td>
+            <td style="white-space:nowrap">${esc(lastTxt)}</td>
           </tr>
         `;
       }).join('');
-      toolWrap.innerHTML = `<table><thead><tr><th>Narzędzie (Tool)</th><th>Wywołania</th><th>Sukces</th><th>Agenci</th><th>Śr. czas</th></tr></thead><tbody>${rows}</tbody></table>`;
+      toolWrap.innerHTML = `<table><thead><tr><th>Narzędzie (Tool)</th><th>Wywołania</th><th>Sukces</th><th>Agenci</th><th>Śr. czas</th><th>Ostatnio</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
 
     const actors = Object.entries(stats.by_actor_detail || {});
@@ -947,11 +958,23 @@
       `
       : '<p class="hint" style="margin:0">Brak danych o aktorach.</p>';
 
+    const months = Object.entries(stats.by_month || {});
+    const monthBox = document.getElementById('monthlyTrendBox');
+    if (monthBox) {
+      monthBox.innerHTML = months.length
+        ? `<div class="meta-bar" style="margin-block-end:0">${months.map(([m, d]) => `<span class="badge badge-amber">${esc(m)}: ${d.calls} (AI: ${d.agent_calls || 0})</span>`).join('')}</div>`
+        : '';
+    }
+
     const unused = stats.unused_tools || [];
+    const dormant = stats.dormant_tools || [];
     document.getElementById('unusedCountBadge').textContent = String(unused.length);
-    document.getElementById('unusedToolsBox').innerHTML = unused.length
+    const dormantHtml = dormant.length
+      ? `<div style="width:100%;margin-block-end:0.45rem"><span class="badge badge-crimson">Dawno nieużywane (&gt;=30d): ${dormant.map((d) => `${esc(d.tool)} (${d.days_since_last_used}d)`).join(', ')}</span></div>`
+      : '';
+    document.getElementById('unusedToolsBox').innerHTML = dormantHtml + (unused.length
       ? unused.map((t) => `<span class="col-chip">${esc(t)}</span>`).join('')
-      : '<span class="badge badge-teal">Wszystkie narzędzia w katalogu zostały użyte!</span>';
+      : '<span class="badge badge-teal">Wszystkie narzędzia w katalogu zostały użyte!</span>');
 
     const errs = stats.recent_errors || [];
     document.getElementById('errorsCountBadge').textContent = String(errs.length);
@@ -1011,10 +1034,10 @@
   });
   document.getElementById('btnReloadLogs').addEventListener('click', () => loadActionLogsAndStats());
   document.getElementById('btnClearLogs').addEventListener('click', async () => {
-    if (!confirm('Wyczyścić lokalny plik logs/actions/actions.jsonl?')) return;
+    if (!confirm('Wyczyścić szczegółowy dziennik actions.jsonl? (Stałe statystyki użycia w tool_stats.json zostaną zachowane.)')) return;
     try {
-      await api('/api/logs/clear', { method: 'POST', json: {} });
-      toast('Wyczyszczono lokalny dziennik akcji');
+      await api('/api/logs/clear', { method: 'POST', json: { reset_stats: false } });
+      toast('Wyczyszczono szczegółowy dziennik — stałe statystyki narzędzi zostały zachowane');
       await loadActionLogsAndStats();
     } catch (err) {
       toast(err.message, 'err');
