@@ -395,6 +395,21 @@
       overflow-x: clip;
     }
 
+    /* Hide inactive slides completely (0px box, no empty cards) while keeping Ctrl+F until-found support */
+    @media screen {
+      body:not(.all-pages-mode) .slide[hidden] {
+        padding: 0;
+        margin: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        block-size: 0;
+        max-block-size: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+    }
+
     /* All-pages view */
     body.all-pages-mode .slide {
       margin-block-end: 2rem;
