@@ -39,10 +39,11 @@ Keep application logic strictly separated from data files:
   - `data/03_curated/` — Power BI-ready `xlsx`/`csv` outputs plus `_manifest.json` (gitignored).
   - `data/mappings/` — Versioned reference ID-mapping workbooks (`clients_map.xlsx`, `products_map.xlsx`).
   - `data/samples/` — Versioned small synthetic fixtures safe for demos and tests.
-- **Supporting root folders:** `.agents/skills/` (8 on-demand specialist skills), `.vscode/` (`extensions.json`, `settings.json`, `tasks.json`, `launch.json`), `.githooks/`, `docs/`.
+- **Supporting root folders:** `.agents/skills/` (15 project-only on-demand skills shared by GitHub Copilot & Antigravity), `.github/` (GitHub Copilot instructions, scoped rules, slash-command prompts, custom agent), `.vscode/` (`extensions.json`, `settings.json`, `tasks.json`, `launch.json`), `.githooks/`, `docs/`, `skills-lock.json`.
 
-### Skills Index (`.agents/skills/`)
-- `power-bi-development` — star schema, DAX, Power Query M, `.pbix`, data & filter swapping.
+### Skills Index (`.agents/skills/` — project-only, shared by GitHub Copilot & Antigravity)
+**Project-specific runbooks (8):**
+- `power-bi-development` — star schema, DAX, Power Query M, `.pbix`/`.pbip`, data & filter swapping.
 - `power-automate-flows` — cloud/desktop flows, triggers, email/SharePoint inbox, PBI refresh, ALM.
 - `sharepoint-integration` — `local_sync`, `pbi auth login` (DPAPI), Teams channel files, `SharePoint.Contents`.
 - `excel-data-prep` — messy workbooks, merged cells, Excel Tables, Polish formatting, ID remapping, export.
@@ -50,6 +51,15 @@ Keep application logic strictly separated from data files:
 - `pbi-cli-workflows` — complete `pbi` CLI command reference, recipes, validation, and extensions.
 - `pbi-joins-and-sqlite` — `pbi join`, YAML `join`/`lookup`/`replace_when`/`quarantine`, local SQLite `pbi db`.
 - `git-and-workspace-ops` — infrastructure navigation, local CI/CD (`pbi flow`), frequent local commits, `.pbix` Git discipline.
+
+**Curated `skills.sh` skills installed locally via `--copy` (7 — tracked in `skills-lock.json`):**
+- `powerbi-modeling` (`github/awesome-copilot`) — semantic modeling, star schema, relationships, RLS (apply directly to `.pbip` TMDL when no Power BI Modeling MCP server is active).
+- `power-bi-dax-optimization` (`github/awesome-copilot`) — DAX performance analysis, `VAR`/`DIVIDE`/`COUNTROWS` refactoring.
+- `power-bi-model-design-review` (`github/awesome-copilot`) — pre-production semantic model architecture & scalability audits.
+- `power-bi-report-design-consultation` (`github/awesome-copilot`) — visual hierarchy, chart selection, accessibility & UX guidance.
+- `xlsx` (`anthropics/skills`, Apache 2.0; Linux-only `scripts/` removed for Windows hygiene) — `openpyxl` formula/formatting gotchas when directly authoring Excel workbooks.
+- `verification-before-completion` (`obra/superpowers`) — fresh command/test output required before any completion claim.
+- `systematic-debugging` (`obra/superpowers`) — 4-phase root-cause investigation before applying fixes.
 
 ## Core Rules
 

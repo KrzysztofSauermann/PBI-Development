@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "power-bi-dax-optimization": {
+      "commit": "ccf3a00b8ff9e1f885aa0b6d6599d04ec11d226b",
+      "computedHash": "6c3d4a3274bfb6ce377c2a947e29db501d5aff9a5bac0a8659787a72eba8b4e5",
+      "installMode": "copy",
+      "skillPath": "skills/power-bi-dax-optimization/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "power-bi-model-design-review": {
+      "commit": "ccf3a00b8ff9e1f885aa0b6d6599d04ec11d226b",
+      "computedHash": "5d0dbfcfc581ef3e259cd0ce9c5a811575de9a46a190b2907172aede5c64d471",
+      "installMode": "copy",
+      "skillPath": "skills/power-bi-model-design-review/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "power-bi-report-design-consultation": {
+      "commit": "ccf3a00b8ff9e1f885aa0b6d6599d04ec11d226b",
+      "computedHash": "cf0e4ece792d01e9d2ec5c11b4795790bb5e663f258442badb27269f8f28283a",
+      "installMode": "copy",
+      "skillPath": "skills/power-bi-report-design-consultation/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "powerbi-modeling": {
+      "commit": "ccf3a00b8ff9e1f885aa0b6d6599d04ec11d226b",
+      "computedHash": "d65d6e41f307bf74d473a676cec7c39be0cdbcc36ff6594e01f95f5eba5f7f6a",
+      "installMode": "copy",
+      "skillPath": "skills/powerbi-modeling/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "systematic-debugging": {
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "computedHash": "14693affd1af7c3c480d49856f25f3315dd19c418d9ec554da4890f533825153",
+      "installMode": "copy",
+      "skillPath": "skills/systematic-debugging/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "verification-before-completion": {
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
+      "installMode": "copy",
+      "skillPath": "skills/verification-before-completion/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "xlsx": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "5100b54957a73ce2cb55933b224a483793f5f71555a181f287f43f94a9c1e149",
+      "installMode": "copy",
+      "skillPath": "skills/xlsx/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

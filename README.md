@@ -1,6 +1,6 @@
 # pbi-development
 
-Środowisko i rozszerzalne narzędzie CLI (`pbi`) do powtarzalnego przygotowywania danych wejściowych dla raportów **Power BI** (Excel, CSV, SharePoint Online przez OneDrive `local_sync`, PostgreSQL) wraz ze skillami i regułami dla agenta Antigravity.
+Środowisko i rozszerzalne narzędzie CLI (`pbi`) do powtarzalnego przygotowywania danych wejściowych i raportów **Power BI** (Excel, CSV, SQLite, SharePoint Online przez OneDrive `local_sync`, PostgreSQL) wraz ze skillami, instrukcjami i promptami dla **GitHub Copilot (VS Code)** oraz Antigravity.
 
 **Docelowy stos:** Windows (PowerShell, lokalne CI/CD `pbi flow`) · lokalne pliki Excel/CSV/SQLite (+ opcjonalnie PostgreSQL i SharePoint `local_sync`/DPAPI) · **`.pbip` (TMDL + PBIR) dla agentów → eksport/publikacja z Power BI Desktop (`.pbix`/Service)** · Polars.
 
@@ -28,11 +28,13 @@ pbi-development/
 │   ├── mappings/                    # Słowniki mapowania ID (wersjonowane w Git)
 │   └── samples/                     # Małe, syntetyczne pliki przykładowe (wersjonowane w Git)
 ├── docs/                            # Architektura (`architecture.md`) i narzędzia VS Code / npm (`vscode-and-npm-toolkit.md`)
-├── .agents/skills/                  # 8 skilli (Power BI, Power Automate, SharePoint/Teams, Excel, Python, pbi CLI, joiny/SQLite, Git/infra)
-├── .vscode/                         # Polecane rozszerzenia, walidacja YAML, Tasks i `launch.json` (debugger)
+├── .agents/skills/                  # 15 skilli wyłącznie w projekcie (8 autorskich + 7 z skills.sh — dla GitHub Copilot i Antigravity)
+├── .github/                         # Konfiguracja GitHub Copilot (copilot-instructions.md, instructions/, prompts/, agents/)
+├── .vscode/                         # Polecane rozszerzenia (w tym Copilot), walidacja YAML, Tasks i `launch.json`
 ├── .githooks/                       # Lokalny hook `pre-commit` (blokada sekretów + walidacja + ruff)
 ├── logs/                            # Logi przebiegów (gitignored)
-├── AGENTS.md                        # Rola specjalisty BI i reguły pracy (m.in. częste lokalne commity)
+├── AGENTS.md                        # Uniwersalne reguły projektu (wspierane przez GitHub Copilot i Antigravity)
+├── skills-lock.json                 # Rejestr źródeł i hashy skilli doinstalowanych z skills.sh
 └── pyproject.toml
 ```
 
@@ -290,9 +292,26 @@ git add .
 git commit -m "chore: initialize pbi-development workspace and CLI"
 ```
 
-## Jak korzystać ze skilli w Antigravity
+## Praca z GitHub Copilot w VS Code (Windows) i Antigravity
 
-Otwórz katalog `pbi-development` jako główny workspace. Antigravity automatycznie wykryje `AGENTS.md` oraz 8 skilli w `.agents/skills/` (w tym dedykowane runbooki `pbi-cli-workflows`, `pbi-joins-and-sqlite` i `git-and-workspace-ops`).
+Środowisko agentowe jest skonfigurowane **wyłącznie w obrębie tego repozytorium** (bez globalnych instalacji w `~/` i bez symlinków, więc bezproblemowo klonuje się na firmowym Windowsie bez praw administratora):
+
+- **Instrukcje główne:** [`.github/copilot-instructions.md`](.github/copilot-instructions.md) (natywne dla GitHub Copilot) oraz [`AGENTS.md`](AGENTS.md) (wspierane przez GitHub Copilot i Antigravity).
+- **Instrukcje automatyczne wg edytowanych plików (`.github/instructions/`):**
+  - `pbip-tmdl-pbir.instructions.md` — włącza się przy edycji `app/reports/**/pbip/**` (wcięcia TAB w TMDL, stabilne `lineageTag`, schemat gwiazdy, `pbi pbip validate`),
+  - `pipelines-yaml.instructions.md` — przy plikach YAML (`app/{recipes,reports,shared,flows}/**/*.yaml`),
+  - `python-cli.instructions.md` — przy kodzie Pythona w `app/**/*.py`.
+- **Gotowe komendy `/` w czacie GitHub Copilot (`.github/prompts/`):**
+  - `/new-report` — tworzy nowy raport w monorepo (`pbi init`), sprawdza surowe pliki, buduje pipeline i `.pbip`,
+  - `/prepare-data` — analizuje zewnętrzne pliki Excel/CSV i przygotowuje powtarzalny `pbi transform` / `pbi join` / SQLite z audytem ID i kwarantanną,
+  - `/review-pbip` — przeprowadza pełny audyt modelu `.pbip` (TMDL, DAX, układ stron PBIR),
+  - `/local-checkpoint` — uruchamia `pbi flow run local-ci`, sprawdza `git status` pod kątem sekretów i robi lokalny commit.
+- **Dedykowany profil agenta (`.github/agents/powerbi-dev.agent.md`):** w panelu Copilot Chat możesz wybrać agenta **Power BI Developer**.
+- **15 skilli w `.agents/skills/`** (automatycznie wykrywanych przez GitHub Copilot i Antigravity dzięki ustawieniom `chat.useAgentSkills: true` i `chat.useAgentsMdFile: true` w `.vscode/settings.json`):
+  - **8 autorskich skilli projektu:** `power-bi-development`, `pbi-cli-workflows`, `pbi-joins-and-sqlite`, `excel-data-prep`, `python-data-engineering`, `sharepoint-integration`, `power-automate-flows`, `git-and-workspace-ops`,
+  - **7 przeaudytowanych skilli z `skills.sh` (tryb `--copy`, zero symlinków, śledzone w `skills-lock.json`):** `powerbi-modeling`, `power-bi-dax-optimization`, `power-bi-model-design-review`, `power-bi-report-design-consultation` (`github/awesome-copilot`), `xlsx` (`anthropics/skills`, bez linuksowych skryptów LibreOffice), `verification-before-completion` i `systematic-debugging` (`obra/superpowers`).
+
+**Szybka weryfikacja w VS Code na Windows:** zainstaluj polecane rozszerzenia (`github.copilot`, `github.copilot-chat` i resztę z `.vscode/extensions.json`), otwórz paletę poleceń (`Ctrl+Shift+P`) i uruchom **`Chat: Open Customizations`** — zobaczysz tam wszystkie załadowane instrukcje, prompty `/`, agenta i 15 skilli z projektu.
 
 ## VS Code + `npm` bez praw administratora
 

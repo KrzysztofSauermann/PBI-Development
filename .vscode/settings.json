@@ -21,5 +21,8 @@
   },
   "yaml.validate": true,
   "rainbow_csv.enable_auto_csv_lint": true,
-  "sqltools.useNodeRuntime": true
+  "sqltools.useNodeRuntime": true,
+  "chat.useAgentSkills": true,
+  "chat.useAgentsMdFile": true,
+  "github.copilot.chat.codeGeneration.useInstructionFiles": true
 }

@@ -72,6 +72,7 @@ addopts = "-q"
 line-length = 100
 target-version = "py311"
 src = ["app/src", "app/tests", "app/extensions"]
+extend-exclude = [".agents", ".github"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
