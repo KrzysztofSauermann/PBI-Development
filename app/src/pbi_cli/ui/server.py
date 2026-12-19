@@ -22,6 +22,7 @@ from pbi_cli.action_log import (
     track_action,
 )
 from pbi_cli.context import PbiCliError
+from pbi_cli.pbip_audit import audit_pbip_against_git
 from pbi_cli.ui.service import MAX_UPLOAD_BYTES, PbiUiService, _ensure_within
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -246,6 +247,21 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(svc.get_auth_status())
             elif path == "/api/sharepoint/local":
                 self._send_json(svc.list_sharepoint_sync_files(q("subpath")))
+            elif path == "/api/pbip/diff":
+                rep = q("report")
+                ref = q("ref", "HEAD") or "HEAD"
+                with track_action(
+                    self.server.project_root,
+                    tool="pbi.pbip.diff",
+                    surface="ui",
+                    args={"report": rep, "ref": ref},
+                ):
+                    res = audit_pbip_against_git(rep, self.server.project_root, ref=ref)
+                    record_action_detail(
+                        summary=str(res.get("summary") or ""),
+                        metrics=dict(res.get("metrics") or {}),
+                    )
+                self._send_json(res)
             elif path == "/api/logs/actions":
                 lim_raw = q("limit", "100")
                 limit = int(lim_raw) if lim_raw.isdigit() else 100

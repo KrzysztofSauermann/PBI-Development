@@ -1032,7 +1032,7 @@
               <div class="stat-label">gotowych transformacji YAML i walidatorów jakości (w tym polski NIP)</div>
             </div>
             <div class="stat-card">
-              <div class="stat-num">43 / 43</div>
+              <div class="stat-num">46 / 46</div>
               <div class="stat-label">testów <code>pytest</code> + lokalne CI/CD (<code>pbi flow run local-ci</code>)</div>
             </div>
           </div>
@@ -1162,6 +1162,7 @@
                 <li><code>.github/instructions/*.instructions.md</code> — 3 reguły włączane automatycznie dla <code>pbip/**</code>, <code>*.yaml</code> i <code>app/**/*.py</code>.</li>
                 <li><code>.github/prompts/*.prompt.md</code> — 4 komendy <code>/</code> w czacie Copilota.</li>
                 <li><code>.github/agents/powerbi-dev.agent.md</code> — profil agenta <strong>Power BI Developer</strong>.</li>
+                <li><code>.github/hooks/pbip-guard.json</code> — beztokenowe hooki <code>PostToolUse</code> i <code>Stop</code> śledzące zmiany agenta w <code>.pbip</code> i wykrywające regresje (<code>lineageTag</code>, zerwane wiązania, duplikaty DAX).</li>
                 <li><code>.agents/skills/</code> — 15 skilli w projekcie (zero symlinków, zero instalacji globalnych) + <code>skills-lock.json</code>.</li>
               </ul>
             </div>

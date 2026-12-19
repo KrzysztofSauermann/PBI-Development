@@ -42,6 +42,11 @@ fi
 echo "pre-commit: running pbi validate --all..."
 "$PBI" validate --all
 
+if printf '%s\n' "$staged" | grep -qE '^(app/)?reports/[^/]+/pbip/'; then
+  echo "pre-commit: .pbip files staged — running semantic regression check..."
+  "$PBI" pbip diff --all --strict
+fi
+
 if [ -x "$RUFF" ]; then
   echo "pre-commit: running ruff check..."
   "$RUFF" check .

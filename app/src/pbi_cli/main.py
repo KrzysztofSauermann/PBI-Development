@@ -31,7 +31,9 @@ from pbi_cli.commands.validate_cmd import validate
 from pbi_cli.config import find_project_root
 from pbi_cli.registry import discover_plugins
 
-_SKIP_SELF_LOG_TOOLS = frozenset({"pbi.log.tail", "pbi.log.stats", "pbi.log.clear"})
+_SKIP_SELF_LOG_TOOLS = frozenset(
+    {"pbi.log.tail", "pbi.log.stats", "pbi.log.clear", "pbi.pbip.hook"}
+)
 
 
 class ActionLoggingCommand(typer.core.TyperCommand):

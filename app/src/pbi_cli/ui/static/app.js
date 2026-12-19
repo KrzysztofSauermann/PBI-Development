@@ -204,6 +204,7 @@
           <div class="btn-row">
             ${r.has_pipeline ? `<button type="button" class="btn btn-primary btn-sm" data-run-report="${esc(r.name)}">▶ Uruchom pipeline</button>` : ''}
             <button type="button" class="btn btn-sm" data-upload-for="${esc(r.name)}">⬆ Wrzuć plik</button>
+            ${r.pbip ? `<button type="button" class="btn btn-sm" data-pbip-diff="${esc(r.name)}">🔍 Audyt zmian .pbip</button>` : ''}
           </div>
         </article>
       `;
@@ -235,6 +236,41 @@
         document.getElementById('uploadSubdir').value = btn.dataset.uploadFor;
         document.getElementById('uploadCustomSubdir').value = '';
         switchTab('files');
+      });
+    });
+
+    grid.querySelectorAll('[data-pbip-diff]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const report = btn.dataset.pbipDiff;
+        setBusy(btn, true, 'Audytuję...');
+        try {
+          const audit = await api(`/api/pbip/diff?report=${encodeURIComponent(report)}&ref=HEAD`);
+          const stCls = audit.status === 'ok' ? 'badge-teal' : (audit.status === 'warn' ? 'badge-amber' : 'badge-crimson');
+          const rows = [
+            ['Tabele', 'tables'], ['Kolumny', 'columns'], ['Miary DAX', 'measures'],
+            ['Relacje', 'relationships'], ['Parametry', 'parameters'],
+            ['Strony', 'pages'], ['Wizualizacje', 'visuals'],
+          ].map(([label, key]) => {
+            const c = audit.changes[key];
+            if (!c.added.length && !c.modified.length && !c.removed.length) return '';
+            return `<tr><td><strong>${label}</strong></td><td>${esc(c.added.join(', ') || '-')}</td><td>${esc(c.modified.join(', ') || '-')}</td><td>${esc(c.removed.join(', ') || '-')}</td></tr>`;
+          }).filter(Boolean).join('');
+          const diffTable = rows
+            ? `<div class="table-wrap"><table><thead><tr><th>Element</th><th>Dodane (+)</th><th>Zmienione (~)</th><th>Usunięte (-)</th></tr></thead><tbody>${rows}</tbody></table></div>`
+            : '<p class="hint">Brak niezatwierdzonych zmian semantycznych względem HEAD.</p>';
+          const regsHtml = (audit.regressions || []).length
+            ? audit.regressions.map((r) => `<div class="notice ${r.severity === 'error' ? 'err' : 'warn'}"><strong>[${esc(r.code)}]</strong> ${esc(r.message)}</div>`).join('')
+            : '<div class="notice">Brak wykrytych regresji (TAB/JSON, lineageTag, wiązania wizuali, duplikaty DAX).</div>';
+          showLastRun(
+            `Audyt .pbip: ${report} (vs ${audit.ref})`,
+            `<div class="meta-bar"><span class="badge ${stCls}">${esc(audit.status.toUpperCase())}</span><span>${esc(audit.summary)}</span></div>${diffTable}${regsHtml}`,
+          );
+          toast(`Audyt .pbip '${report}': ${audit.status}`, audit.status === 'error' ? 'err' : 'ok');
+        } catch (err) {
+          toast(err.message, 'err');
+        } finally {
+          setBusy(btn, false);
+        }
       });
     });
 

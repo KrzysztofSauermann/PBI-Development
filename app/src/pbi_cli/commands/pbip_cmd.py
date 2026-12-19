@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -10,6 +12,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from pbi_cli.action_log import record_action_detail
 from pbi_cli.config import find_project_root, resolve_app_subdir
 from pbi_cli.context import PbiCliError
 from pbi_cli.pbip import (
@@ -19,6 +22,11 @@ from pbi_cli.pbip import (
     scaffold_pbip,
     set_pbip_parameter,
     validate_pbip,
+)
+from pbi_cli.pbip_audit import (
+    audit_pbip_against_git,
+    discover_pbip_reports,
+    handle_copilot_hook,
 )
 from pbi_cli.reporting import format_missing_input_message, print_generated_files
 
@@ -216,3 +224,146 @@ def pbip_add_table(
         "zarejestrowana w `model.tmdl`)."
     )
     print_generated_files(console, [tmdl_path])
+
+
+@pbip_app.command("diff")
+def pbip_diff(
+    target: Annotated[
+        str | None,
+        typer.Argument(help="Report slug or `.pbip` path (omit with --all to check every report)."),
+    ] = None,
+    ref: Annotated[
+        str, typer.Option("--ref", help="Git ref to compare against (default: HEAD).")
+    ] = "HEAD",
+    all_reports: Annotated[
+        bool, typer.Option("--all", help="Audit all `.pbip` reports under `app/reports/`.")
+    ] = False,
+    strict: Annotated[
+        bool,
+        typer.Option("--strict", help="Exit with code 1 if any error-level regression is found."),
+    ] = False,
+    json_output: Annotated[
+        bool, typer.Option("--json", help="Emit machine-readable JSON diff & regression report.")
+    ] = False,
+) -> None:
+    """Semantic diff and regression audit of `.pbip` reports (TMDL + PBIR) against Git."""
+    root = find_project_root()
+    targets = discover_pbip_reports(root) if all_reports or not target else [target]
+
+    if not targets:
+        if json_output:
+            typer.echo("[]")
+        else:
+            console.print("[yellow]Nie znaleziono projektów `.pbip` w `app/reports/`.[/yellow]")
+        return
+
+    reports: list[dict[str, object]] = []
+    any_error = False
+    total_err_regs = 0
+    total_warn_regs = 0
+
+    for item in targets:
+        try:
+            audit = audit_pbip_against_git(item, root, ref=ref)
+        except PbiCliError as exc:
+            console.print(f"[red]{escape(str(exc))}[/red]", soft_wrap=True)
+            raise typer.Exit(code=1) from exc
+        reports.append(audit)
+        err_n = int(audit["errors_count"])
+        warn_n = int(audit["warnings_count"])
+        total_err_regs += err_n
+        total_warn_regs += warn_n
+        if err_n > 0:
+            any_error = True
+
+    record_action_detail(
+        summary=(
+            f"Audited {len(reports)} .pbip report(s) vs {ref}: "
+            f"{total_err_regs} error(s), {total_warn_regs} warning(s)"
+        ),
+        metrics={
+            "reports_audited": len(reports),
+            "regressions_error": total_err_regs,
+            "regressions_warn": total_warn_regs,
+        },
+    )
+
+    if json_output:
+        payload = reports[0] if (len(reports) == 1 and not all_reports and target) else reports
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        if strict and any_error:
+            raise typer.Exit(code=1)
+        return
+
+    for audit in reports:
+        status = str(audit["status"])
+        st_color = "green" if status == "ok" else ("yellow" if status == "warn" else "red")
+        console.print(
+            f"[{st_color}][{status.upper()}][/{st_color}] {escape(str(audit['summary']))}",
+            soft_wrap=True,
+        )
+
+        changes = audit["changes"]
+        has_rows = False
+        tbl = Table(title=f"Semantyczne zmiany: {audit['report']} (vs {audit['ref']})")
+        tbl.add_column("Element", style="cyan")
+        tbl.add_column("Dodane (+)", style="green", overflow="fold")
+        tbl.add_column("Zmienione (~)", style="yellow", overflow="fold")
+        tbl.add_column("Usunięte (-)", style="red", overflow="fold")
+
+        for label, key in (
+            ("Tabele", "tables"),
+            ("Kolumny", "columns"),
+            ("Miary DAX", "measures"),
+            ("Relacje", "relationships"),
+            ("Parametry", "parameters"),
+            ("Strony", "pages"),
+            ("Wizualizacje", "visuals"),
+        ):
+            c = changes[key]
+            if c["added"] or c["modified"] or c["removed"]:
+                has_rows = True
+                tbl.add_row(
+                    label,
+                    ", ".join(c["added"]) or "-",
+                    ", ".join(c["modified"]) or "-",
+                    ", ".join(c["removed"]) or "-",
+                )
+        if has_rows:
+            console.print(tbl)
+
+        regs = audit["regressions"]
+        if regs:
+            console.print("[bold]Wykryte regresje / ostrzeżenia:[/bold]")
+            for r in regs:
+                sev = r["severity"]
+                icon = "[red]✗ ERROR[/red]" if sev == "error" else "[yellow]! WARN[/yellow]"
+                console.print(
+                    f"  {icon} [{escape(r['code'])}] {escape(r['message'])}", soft_wrap=True
+                )
+
+    if strict and any_error:
+        raise typer.Exit(code=1)
+
+
+@pbip_app.command("hook")
+def pbip_hook(
+    event: Annotated[
+        str,
+        typer.Argument(help="Copilot hook lifecycle event: `post-tool-use` or `stop`."),
+    ],
+) -> None:
+    """Zero-token-when-OK handler invoked by `.github/hooks/pbip-guard.json`."""
+    root = find_project_root()
+    stdin_text = ""
+    if not sys.stdin.isatty():
+        try:
+            stdin_text = sys.stdin.read()
+        except OSError:
+            stdin_text = ""
+
+    code, message = handle_copilot_hook(event, root, stdin_text=stdin_text)
+    if message:
+        typer.echo(message)
+    if code != 0:
+        raise typer.Exit(code=code)

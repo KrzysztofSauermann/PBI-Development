@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "hooks": {
+    "PostToolUse": [
+      {
+        "type": "command",
+        "command": ".venv/bin/python -m pbi_cli.main pbip hook post-tool-use",
+        "windows": ".venv\\Scripts\\python.exe -m pbi_cli.main pbip hook post-tool-use",
+        "cwd": ".",
+        "timeout": 15,
+        "env": {
+          "PYTHONUTF8": "1",
+          "PBI_ACTOR": "github-copilot"
+        }
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": ".venv/bin/python -m pbi_cli.main pbip hook stop",
+        "windows": ".venv\\Scripts\\python.exe -m pbi_cli.main pbip hook stop",
+        "cwd": ".",
+        "timeout": 20,
+        "env": {
+          "PYTHONUTF8": "1",
+          "PBI_ACTOR": "github-copilot"
+        }
+      }
+    ]
+  }
+}
