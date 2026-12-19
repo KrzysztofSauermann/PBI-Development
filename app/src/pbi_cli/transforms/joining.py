@@ -11,6 +11,7 @@ from pbi_cli.connectors.database import database_connector
 from pbi_cli.connectors.local_file import expand_local_paths, read_local_files
 from pbi_cli.context import ConfigError, RunContext
 from pbi_cli.registry import register_transform
+from pbi_cli.reporting import format_key_tuple, format_missing_input_message
 from pbi_cli.transforms.builtin import clean_columns as _clean_columns_fn
 from pbi_cli.transforms.id_mapping import _normalize_key_expr
 
@@ -67,7 +68,9 @@ def _load_right_source(
         matches = expand_local_paths(from_file, ctx.project_root)
         if not matches:
             raise FileNotFoundError(
-                f"join: right source file not found: '{from_file}' (from {ctx.project_root})."
+                format_missing_input_message(
+                    from_file, ctx.project_root, label="prawego pliku źródłowego (join)"
+                )
             )
         right_df = read_local_files(matches, **reader_options)
         source_label = Path(from_file).name
@@ -234,6 +237,103 @@ def join_dataframes(
     return joined.select(out_exprs)
 
 
+def compute_join_unmatched(
+    left_df: pl.DataFrame,
+    right_df: pl.DataFrame,
+    *,
+    how: str = "left",
+    on: str | list[str] | None = None,
+    left_on: str | list[str] | None = None,
+    right_on: str | list[str] | None = None,
+    normalize_keys: bool = True,
+    strip_accents: bool = False,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Compute unmatched key counts and sample key values for informative join diagnostics."""
+    how_norm = how.strip().lower()
+    if how_norm == "cross":
+        return {}
+    if on is not None:
+        l_keys = [on] if isinstance(on, str) else list(on)
+        r_keys = list(l_keys)
+    else:
+        if left_on is None or right_on is None:
+            return {}
+        l_keys = [left_on] if isinstance(left_on, str) else list(left_on)
+        r_keys = [right_on] if isinstance(right_on, str) else list(right_on)
+
+    key_names = [f"__pbi_uk_{i}" for i in range(len(l_keys))]
+    l_norm = left_df.select(
+        [pl.col(c).alias(f"__orig_{i}") for i, c in enumerate(l_keys)]
+        + [
+            _normalize_key_expr(
+                lk, normalize=normalize_keys, strip_accents=strip_accents
+            ).alias(kn)
+            for lk, kn in zip(l_keys, key_names, strict=True)
+        ]
+    )
+    r_norm = right_df.select(
+        [pl.col(c).alias(f"__orig_{i}") for i, c in enumerate(r_keys)]
+        + [
+            _normalize_key_expr(
+                rk, normalize=normalize_keys, strip_accents=strip_accents
+            ).alias(kn)
+            for rk, kn in zip(r_keys, key_names, strict=True)
+        ]
+    )
+
+    stats: dict[str, Any] = {}
+    if how_norm in {"left", "inner", "full", "outer", "semi", "anti"}:
+        unmatched_l = l_norm.join(r_norm.select(key_names), on=key_names, how="anti")
+        orig_cols = [f"__orig_{i}" for i in range(len(l_keys))]
+        ul_unique = unmatched_l.select(orig_cols).unique(maintain_order=True).head(limit)
+        sample_l = [format_key_tuple(row) for row in ul_unique.iter_rows()]
+        stats["unmatched_left_rows"] = unmatched_l.height
+        stats["unmatched_left_keys"] = sample_l
+
+    if how_norm in {"right", "inner", "full", "outer"}:
+        unmatched_r = r_norm.join(l_norm.select(key_names), on=key_names, how="anti")
+        orig_cols = [f"__orig_{i}" for i in range(len(r_keys))]
+        ur_unique = unmatched_r.select(orig_cols).unique(maintain_order=True).head(limit)
+        sample_r = [format_key_tuple(row) for row in ur_unique.iter_rows()]
+        stats["unmatched_right_rows"] = unmatched_r.height
+        stats["unmatched_right_keys"] = sample_r
+
+    return stats
+
+
+def format_join_diagnostic(
+    *,
+    how: str,
+    left_label: str,
+    right_label: str,
+    left_rows: int,
+    right_rows: int,
+    result_rows: int,
+    unmatched: dict[str, Any],
+) -> str:
+    """Format a human/agent summary of a join including any unmatched key samples."""
+    parts = [
+        f"how={how} ({left_label} × {right_label}): "
+        f"{left_rows} × {right_rows} → {result_rows} wiersz(y)"
+    ]
+    ul_rows = int(unmatched.get("unmatched_left_rows", 0))
+    if ul_rows > 0:
+        keys_txt = ", ".join(unmatched.get("unmatched_left_keys", [])[:8])
+        parts.append(
+            f"dla {ul_rows} wiersz(y) z {left_label} nie znaleziono dopasowania w {right_label} "
+            f"(klucze: {keys_txt})"
+        )
+    ur_rows = int(unmatched.get("unmatched_right_rows", 0))
+    if ur_rows > 0:
+        keys_txt = ", ".join(unmatched.get("unmatched_right_keys", [])[:8])
+        parts.append(
+            f"dla {ur_rows} wiersz(y) z {right_label} nie znaleziono dopasowania w {left_label} "
+            f"(klucze: {keys_txt})"
+        )
+    return "; ".join(parts)
+
+
 @register_transform("join")
 def join_transform(
     df: pl.DataFrame,
@@ -280,13 +380,33 @@ def join_transform(
         coalesce_keys=coalesce_keys,
         validate=validate,
     )
+    unmatched = compute_join_unmatched(
+        df,
+        right_df,
+        how=how,
+        on=on,
+        left_on=left_on,
+        right_on=right_on,
+        normalize_keys=normalize_keys,
+        strip_accents=strip_accents,
+    )
+    msg = format_join_diagnostic(
+        how=how,
+        left_label="lewej tabeli",
+        right_label=source_label,
+        left_rows=left_rows,
+        right_rows=right_df.height,
+        result_rows=result.height,
+        unmatched=unmatched,
+    )
     ctx.record_audit(
         "join",
-        f"how={how} with {source_label}: {left_rows} × {right_df.height} -> {result.height} row(s)",
+        msg,
         how=how,
         source=source_label,
         left_rows=left_rows,
         right_rows=right_df.height,
         result_rows=result.height,
+        **unmatched,
     )
     return result

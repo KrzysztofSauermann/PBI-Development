@@ -14,6 +14,7 @@ from openpyxl.utils import range_boundaries
 
 from pbi_cli.context import ConfigError, RunContext
 from pbi_cli.registry import register_connector
+from pbi_cli.reporting import format_missing_input_message
 
 _GLOB_CHARS = set("*?[")
 
@@ -299,7 +300,7 @@ def local_file_connector(
     matches = expand_local_paths(path, ctx.project_root)
     if not matches:
         raise FileNotFoundError(
-            f"No files matched '{path}' (resolved from {ctx.project_root})."
+            format_missing_input_message(path, ctx.project_root, label="pliku wejściowego")
         )
     return read_local_files(
         matches,

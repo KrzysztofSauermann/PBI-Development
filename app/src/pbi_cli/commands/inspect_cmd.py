@@ -7,11 +7,13 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from pbi_cli.connectors.database import inspect_sqlite_metadata, read_sqlite_table
 from pbi_cli.connectors.local_file import inspect_excel_metadata, read_single_file
 from pbi_cli.context import PbiCliError
+from pbi_cli.reporting import format_missing_input_message
 
 console = Console()
 
@@ -33,7 +35,10 @@ def inspect_file(
     """Inspect structure, sheets/tables, columns, nulls, and sample rows of a data file."""
     target = path.expanduser().resolve()
     if not target.is_file():
-        console.print(f"[red]File not found:[/red] {target}")
+        console.print(
+            f"[red]{escape(format_missing_input_message(path, Path.cwd()))}[/red]",
+            soft_wrap=True,
+        )
         raise typer.Exit(code=1)
 
     size_kb = target.stat().st_size / 1024

@@ -15,6 +15,7 @@ from pbi_cli.connectors.local_file import expand_local_paths, read_local_files
 from pbi_cli.context import ConfigError, RunContext
 from pbi_cli.io_utils import resolve_path
 from pbi_cli.registry import register_transform
+from pbi_cli.reporting import format_key_tuple, format_missing_input_message
 from pbi_cli.transforms.builtin import clean_columns as _clean_columns_fn
 from pbi_cli.writers.builtin import write_csv, write_parquet, write_xlsx
 
@@ -330,12 +331,40 @@ def replace_when(
         ["__pbi_elig"] + [f"__pbi_m_{i}" for i in range(1, len(rules) + 1)]
     )
 
+    changes_sample: list[dict[str, str]] = []
+    rule_summaries: list[str] = []
+    for idx, (_mask_expr, _then_expr, label) in enumerate(rule_exprs, start=1):
+        cnt = per_rule_counts[label]
+        if cnt == 0:
+            continue
+        mask_series = tmp_frame[f"__pbi_m_{idx}"]
+        sample_pairs: list[str] = []
+        matched_indices = [i for i, flag in enumerate(mask_series.to_list()) if flag]
+        seen_pairs: set[tuple[str, str]] = set()
+        for row_i in matched_indices:
+            old_v = df[target][row_i] if target_exists else None
+            new_v = out_df[target][row_i]
+            old_s = "<brak>" if old_v is None or str(old_v).strip() == "" else str(old_v)
+            new_s = "<brak>" if new_v is None or str(new_v).strip() == "" else str(new_v)
+            pair = (old_s, new_s)
+            if pair not in seen_pairs:
+                seen_pairs.add(pair)
+                sample_pairs.append(f"{old_s} → {new_s}")
+                if len(changes_sample) < 10:
+                    changes_sample.append({"rule": label, "from": old_s, "to": new_s})
+            if len(sample_pairs) >= 3:
+                break
+        sample_txt = f" ({', '.join(sample_pairs)})" if sample_pairs else ""
+        rule_summaries.append(f"[{label}]: {cnt}{sample_txt}")
+
+    detail_txt = f" — {'; '.join(rule_summaries)}" if rule_summaries else ""
     ctx.record_audit(
         "replace_when",
-        f"target='{target}': {total_matched} row(s) updated across {len(rules)} rule(s)",
+        f"kolumna '{target}': zmieniono {total_matched} wiersz(y){detail_txt}",
         target=target,
         total_matched=total_matched,
         rules=per_rule_counts,
+        changes_sample=changes_sample,
     )
     return out_df
 
@@ -369,7 +398,9 @@ def _load_lookup_source(
         matches = expand_local_paths(from_file, ctx.project_root)
         if not matches:
             raise FileNotFoundError(
-                f"lookup: mapping file not found: '{from_file}' (from {ctx.project_root})."
+                format_missing_input_message(
+                    from_file, ctx.project_root, label="pliku słownika (lookup)"
+                )
             )
         opts = {"as_strings": True, **reader_options}
         ref = read_local_files(matches, **opts)
@@ -570,6 +601,9 @@ def lookup(
     label = match_label or (
         Path(from_file).stem if from_file else (from_dataset or "database")
     )
+    source_display = (
+        Path(from_file).name if from_file else (from_dataset or "database")
+    )
     if match_column:
         prev = (
             pl.col(match_column).cast(pl.String)
@@ -582,6 +616,32 @@ def lookup(
             )
         )
 
+    # Collect concrete sample ID changes and unmatched keys for informative CLI/agent logs.
+    changes_sample: list[dict[str, str]] = []
+    change_snippets: list[str] = []
+    if matched_count > 0:
+        matched_rows = (
+            joined.filter(pl.col("__pbi_new_match"))
+            .select(l_keys + [f"__pbi_v_{primary_target}"])
+            .unique(maintain_order=True)
+            .head(8)
+        )
+        for row in matched_rows.iter_rows():
+            src_key = format_key_tuple(row[: len(l_keys)])
+            dst_val = "<brak>" if row[-1] is None else str(row[-1])
+            changes_sample.append({"from": src_key, "to": dst_val})
+            change_snippets.append(f"{src_key} → {dst_val}")
+
+    unmatched_keys_sample: list[str] = []
+    if unmatched_count > 0:
+        unmatched_unique = (
+            joined.filter(pl.col("__pbi_unmatched"))
+            .select(l_keys)
+            .unique(maintain_order=True)
+            .head(10)
+        )
+        unmatched_keys_sample = [format_key_tuple(row) for row in unmatched_unique.iter_rows()]
+
     drop_cols = (
         key_names
         + [f"__pbi_v_{dst}" for dst in col_map.values()]
@@ -589,18 +649,34 @@ def lookup(
     )
     out_df = joined.with_columns(update_exprs).drop(drop_cols)
 
-    msg = f"[{label}] matched={matched_count}, unmatched={unmatched_count}"
+    msg_parts = [f"[{label}] dopasowano {matched_count} wiersz(y) w {source_display}"]
+    if change_snippets:
+        preview_changes = ", ".join(change_snippets[:5])
+        if len(change_snippets) > 5:
+            preview_changes += ", ..."
+        msg_parts.append(f"(zmiany: {preview_changes})")
+    if unmatched_count > 0:
+        u_txt = ", ".join(unmatched_keys_sample[:6])
+        if len(unmatched_keys_sample) > 6:
+            u_txt += ", ..."
+        msg_parts.append(
+            f"; dla {unmatched_count} wiersz(y) nie znaleziono dopasowania "
+            f"(klucze: {u_txt})"
+        )
     if already_filled:
-        msg += f", skipped_existing={already_filled}"
+        msg_parts.append(f"; pominięto już wypełnione: {already_filled}")
     if exported_path:
-        msg += f", exported={exported_path}"
+        msg_parts.append(f"; niezmapowane zapisano w: {exported_path}")
     ctx.record_audit(
         "lookup",
-        msg,
+        " ".join(msg_parts).replace(" ;", ";"),
         label=label,
+        source=source_display,
         matched=matched_count,
         unmatched=unmatched_count,
         skipped_existing=already_filled,
+        changes_sample=changes_sample,
+        unmatched_keys_sample=unmatched_keys_sample,
         unmapped_output=exported_path,
     )
     return out_df
@@ -644,9 +720,10 @@ def quarantine(
 
     ctx.record_audit(
         "quarantine",
-        f"flagged={flagged.height} row(s), exported={exported_count} -> {target}"
+        f"odłożono {flagged.height} wiersz(y) ({exported_count} unikalnych) — "
+        f"plik kwarantanny znajdziesz w lokalizacji: {target}"
         if flagged.height > 0
-        else "0 rows flagged",
+        else "0 wierszy wymagających kwarantanny",
         flagged=flagged.height,
         exported=exported_count,
         output=str(target) if flagged.height > 0 else None,

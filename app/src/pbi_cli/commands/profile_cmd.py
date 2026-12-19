@@ -17,6 +17,7 @@ from pbi_cli.connectors.database import inspect_sqlite_metadata, read_sqlite_tab
 from pbi_cli.connectors.local_file import read_single_file
 from pbi_cli.context import PbiCliError
 from pbi_cli.io_utils import atomic_write_path, resolve_path
+from pbi_cli.reporting import format_missing_input_message, print_generated_files
 
 console = Console()
 
@@ -196,7 +197,10 @@ def profile_data(
     root = find_project_root()
     target_src = path.expanduser().resolve()
     if not target_src.is_file():
-        console.print(f"[red]File not found:[/red] {target_src}")
+        console.print(
+            f"[red]{escape(format_missing_input_message(path, Path.cwd()))}[/red]",
+            soft_wrap=True,
+        )
         raise typer.Exit(code=1)
 
     out_path = (
@@ -259,5 +263,5 @@ def profile_data(
     with atomic_write_path(out_path) as tmp:
         tmp.write_text(doc, encoding="utf-8")
 
-    console.print(f"[green]HTML profile saved:[/green] {out_path}")
-    console.print("Open it in Edge/Chrome or VS Code Simple Browser (100% offline).")
+    print_generated_files(console, [out_path])
+    console.print("Otwórz plik w przeglądarce (Edge/Chrome/Safari) lub VS Code Simple Browser.")

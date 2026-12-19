@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -17,6 +18,7 @@ from pbi_cli.config import (
     resolve_pipeline_path,
 )
 from pbi_cli.context import PbiCliError
+from pbi_cli.reporting import print_generated_files
 from pbi_cli.runner import run_pipeline
 
 console = Console()
@@ -43,6 +45,10 @@ def run(
     fail_fast: Annotated[
         bool, typer.Option("--fail-fast", help="Stop immediately on the first failing dataset.")
     ] = False,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Emit machine-readable JSON summary (for agents/scripts)."),
+    ] = False,
 ) -> None:
     """Execute one or more data preparation pipelines."""
     root = find_project_root()
@@ -64,6 +70,10 @@ def run(
         return
 
     any_failed = False
+    json_results: list[dict[str, object]] = []
+    all_generated_files: list[str] = []
+    manifest_paths: list[Path] = []
+
     for path in paths:
         try:
             result = run_pipeline(
@@ -76,9 +86,20 @@ def run(
             )
         except PbiCliError as exc:
             any_failed = True
-            console.print(f"[red]Pipeline failed ({path.name}):[/red] {exc}")
+            if json_output:
+                json_results.append({"pipeline": path.name, "status": "failed", "error": str(exc)})
+            else:
+                console.print(f"[red]Pipeline failed ({path.name}):[/red] {escape(str(exc))}")
             if fail_fast:
-                raise typer.Exit(code=1) from exc
+                break
+            continue
+
+        if json_output:
+            json_results.append(result.model_dump())
+            if result.status == "failed":
+                any_failed = True
+                if fail_fast:
+                    break
             continue
 
         title_style = "green" if result.status == "ok" else (
@@ -124,12 +145,17 @@ def run(
             )
             rows_str = "-" if ds.status == "dry_run" else f"{ds.rows_in} → {ds.rows_out}"
             table.add_row(ds.name, badge, rows_str, f"{ds.duration_ms} ms", check_summary, detail)
+            if ds.status == "ok":
+                all_generated_files.extend(ds.outputs)
+                for out_p in ds.outputs:
+                    manifest_paths.append(Path(out_p).parent / "_manifest.json")
 
         console.print(table)
         for ds in result.datasets:
             for item in ds.audit:
                 console.print(
-                    f"  [cyan][{item['step']}][/cyan] {ds.name}: {escape(str(item['message']))}"
+                    f"  [cyan][{item['step']}][/cyan] {ds.name}: {escape(str(item['message']))}",
+                    soft_wrap=True,
                 )
             for chk in ds.checks:
                 if not chk.passed:
@@ -143,6 +169,11 @@ def run(
             any_failed = True
             if fail_fast:
                 break
+
+    if json_output:
+        typer.echo(json.dumps(json_results, indent=2, ensure_ascii=False))
+    elif not dry_run and all_generated_files:
+        print_generated_files(console, all_generated_files, manifests=manifest_paths)
 
     if any_failed:
         raise typer.Exit(code=1)

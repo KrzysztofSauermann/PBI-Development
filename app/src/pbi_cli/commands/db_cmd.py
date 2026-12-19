@@ -26,6 +26,7 @@ from pbi_cli.connectors.local_file import (
 )
 from pbi_cli.context import ConfigError, PbiCliError, RunContext
 from pbi_cli.io_utils import resolve_path
+from pbi_cli.reporting import format_missing_input_message, print_generated_files
 from pbi_cli.transforms.builtin import _slugify_column
 from pbi_cli.transforms.builtin import clean_columns as clean_columns_fn
 from pbi_cli.writers.builtin import (
@@ -217,7 +218,10 @@ def db_import(
     if not matches:
         matches = expand_local_paths(source, ctx.project_root)
     if not matches:
-        console.print(f"[red]No input files matched:[/red] {source}")
+        console.print(
+            f"[red]{escape(format_missing_input_message(source, ctx.project_root))}[/red]",
+            soft_wrap=True,
+        )
         raise typer.Exit(code=1)
 
     idx_list = [c.strip() for c in index.split(",") if c.strip()] if index else None
@@ -379,23 +383,27 @@ def db_export(
                 wb_path = resolve_path(single_workbook, Path.cwd())
                 write_xlsx_multisheet(frames, wb_path)
                 console.print(
-                    f"[green]Exported {len(frames)} table(s)[/green] into multi-sheet Excel "
-                    f"workbook: [cyan]{wb_path}[/cyan]"
+                    f"[green]Wyeksportowano {len(frames)} tabel(e) do jednego skoroszytu "
+                    "Excel:[/green]"
                 )
                 for name, df in frames.items():
-                    console.print(f"  • {name}: {df.height} rows × {df.width} cols")
+                    console.print(f"  • {name}: {df.height} wiersz(y) × {df.width} kolumn")
+                print_generated_files(console, [wb_path])
                 return
 
             summary = Table(title=f"Exported from {db_path.name} ({fmt})")
             summary.add_column("Table", style="cyan")
             summary.add_column("Rows", justify="right")
             summary.add_column("Files", overflow="fold")
+            exported_all: list[Path] = []
             for name, df in frames.items():
                 files = _export_dataframe(
                     df, name, dest, fmt, ctx, separator=separator, encoding=encoding
                 )
+                exported_all.extend(files)
                 summary.add_row(name, str(df.height), "\n".join(str(f) for f in files))
             console.print(summary)
+            print_generated_files(console, exported_all)
             return
 
         if table is not None:
@@ -422,10 +430,9 @@ def db_export(
         raise typer.Exit(code=1) from exc
 
     console.print(
-        f"[green]Exported[/green] {df.height} rows × {df.width} cols from {db_path.name}:"
+        f"[green]Wyeksportowano[/green] {df.height} wiersz(y) × {df.width} kolumn z {db_path.name}."
     )
-    for f in files:
-        console.print(f"  • {f}")
+    print_generated_files(console, files)
 
 
 @db_app.command("query")

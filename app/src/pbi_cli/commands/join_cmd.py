@@ -15,8 +15,13 @@ from pbi_cli.config import Settings, find_project_root
 from pbi_cli.connectors.database import inspect_sqlite_metadata, read_sqlite_table
 from pbi_cli.connectors.local_file import read_single_file
 from pbi_cli.context import ConfigError, PbiCliError, RunContext
+from pbi_cli.reporting import format_missing_input_message, print_generated_files
 from pbi_cli.transforms.builtin import clean_columns as clean_columns_fn
-from pbi_cli.transforms.joining import join_dataframes
+from pbi_cli.transforms.joining import (
+    compute_join_unmatched,
+    format_join_diagnostic,
+    join_dataframes,
+)
 from pbi_cli.writers.builtin import write_csv, write_json, write_parquet, write_sqlite, write_xlsx
 
 console = Console()
@@ -148,9 +153,15 @@ def join_files(
     """Join two files (e.g. Excel + CSV or SQLite), select chosen columns, and save or preview."""
     p_left = left.expanduser().resolve()
     p_right = right.expanduser().resolve()
-    for p in (p_left, p_right):
-        if not p.is_file():
-            console.print(f"[red]File not found:[/red] {p}")
+    for raw_p, resolved_p, lbl in (
+        (left, p_left, "lewego pliku źródłowego"),
+        (right, p_right, "prawego pliku źródłowego"),
+    ):
+        if not resolved_p.is_file():
+            console.print(
+                f"[red]{escape(format_missing_input_message(raw_p, Path.cwd(), label=lbl))}[/red]",
+                soft_wrap=True,
+            )
             raise typer.Exit(code=1)
 
     root = find_project_root()
@@ -198,15 +209,30 @@ def join_files(
             strip_accents=strip_accents,
             suffix=suffix,
         )
+        unmatched = compute_join_unmatched(
+            df_l,
+            df_r,
+            how=how,
+            on=_parse_csv_arg(on),
+            left_on=_parse_csv_arg(left_on),
+            right_on=_parse_csv_arg(right_on),
+            normalize_keys=normalize_keys,
+            strip_accents=strip_accents,
+        )
     except (PbiCliError, Exception) as exc:
         console.print(f"[red]Join failed:[/red] {escape(str(exc))}")
         raise typer.Exit(code=1) from exc
 
-    console.print(
-        f"[bold]Join ({how}):[/bold] {p_left.name} ({df_l.height} rows) × "
-        f"{p_right.name} ({df_r.height} rows) → "
-        f"[cyan]{result.height}[/cyan] rows × [cyan]{result.width}[/cyan] cols"
+    diag = format_join_diagnostic(
+        how=how,
+        left_label=p_left.name,
+        right_label=p_right.name,
+        left_rows=df_l.height,
+        right_rows=df_r.height,
+        result_rows=result.height,
+        unmatched=unmatched,
     )
+    console.print(f"[bold]Join:[/bold] {escape(diag)} ({result.width} kolumn)", soft_wrap=True)
 
     if output is not None:
         target = output.expanduser()
@@ -234,7 +260,7 @@ def join_files(
         except (PbiCliError, Exception) as exc:
             console.print(f"[red]Failed to write output:[/red] {escape(str(exc))}")
             raise typer.Exit(code=1) from exc
-        console.print(f"[green]Saved:[/green] {target}")
+        print_generated_files(console, [target])
 
     if preview > 0 and result.height > 0:
         tbl_view = Table(title=f"Preview (first {min(preview, result.height)} rows)")

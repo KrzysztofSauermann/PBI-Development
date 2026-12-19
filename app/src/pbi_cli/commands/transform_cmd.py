@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -16,6 +17,7 @@ from pbi_cli.config import (
     resolve_recipe_path,
 )
 from pbi_cli.context import PbiCliError
+from pbi_cli.reporting import print_generated_files
 from pbi_cli.runner import run_pipeline
 
 console = Console()
@@ -51,6 +53,10 @@ def transform_file(
     dry_run: Annotated[
         bool,
         typer.Option("--dry-run", help="Preview plan without reading/writing files."),
+    ] = False,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Emit machine-readable JSON summary (for agents/scripts)."),
     ] = False,
 ) -> None:
     """Transform an external Excel/CSV file using a reusable recipe from `recipes/`."""
@@ -101,6 +107,12 @@ def transform_file(
         console.print(f"[red]Transform failed:[/red] {escape(str(exc))}")
         raise typer.Exit(code=1) from exc
 
+    if json_output:
+        typer.echo(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
+        if result.status == "failed":
+            raise typer.Exit(code=1)
+        return
+
     def _short(raw_p: str) -> str:
         p = Path(raw_p)
         try:
@@ -134,11 +146,20 @@ def transform_file(
 
     console.print(table)
 
+    generated: list[str] = []
+    manifests: list[Path] = []
     for ds in result.datasets:
+        if ds.status == "ok":
+            generated.extend(ds.outputs)
+            for p in ds.outputs:
+                manifests.append(Path(p).parent / "_manifest.json")
         if ds.audit:
-            console.print(f"\n[bold]Audit ({ds.name}):[/bold]")
+            console.print(f"\n[bold]Raport transformacji ({ds.name}):[/bold]")
             for item in ds.audit:
-                console.print(f"  [cyan]{item['step']}[/cyan]: {escape(str(item['message']))}")
+                console.print(
+                    f"  [cyan]{item['step']}[/cyan]: {escape(str(item['message']))}",
+                    soft_wrap=True,
+                )
         for chk in ds.checks:
             if not chk.passed:
                 color = "yellow" if chk.severity == "warn" else "red"
@@ -146,6 +167,9 @@ def transform_file(
                     f"  [{color}][{chk.severity.upper()}][/{color}] "
                     f"{ds.name}.{chk.rule}: {escape(chk.message)}"
                 )
+
+    if not dry_run and generated:
+        print_generated_files(console, generated, manifests=manifests)
 
     if result.status == "failed":
         raise typer.Exit(code=1)

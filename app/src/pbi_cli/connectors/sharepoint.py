@@ -17,6 +17,7 @@ from pbi_cli.connectors.local_file import read_local_files
 from pbi_cli.context import ConfigError, MissingDependencyError, RunContext
 from pbi_cli.io_utils import resolve_path
 from pbi_cli.registry import register_connector
+from pbi_cli.reporting import format_missing_input_message
 
 _GRAPH_BASE = "https://graph.microsoft.com/v1.0"
 
@@ -254,7 +255,10 @@ def _list_local_sync(root: Path, remote_path: str, pattern: str) -> list[Path]:
     if not target.is_relative_to(resolved_root):
         raise ConfigError(f"remote_path '{remote_path}' escapes sync root '{resolved_root}'.")
     if not target.exists():
-        raise FileNotFoundError(f"Synced SharePoint path not found: {target}")
+        raise FileNotFoundError(
+            f"Nie znaleziono zsynchronizowanego folderu SharePoint: {target}. "
+            "Sprawdź SHAREPOINT_SYNC_DIR w `.env` lub zsynchronizuj folder w OneDrive."
+        )
     if target.is_file():
         return [target]
     return sorted(
@@ -293,8 +297,11 @@ def sharepoint_connector(
         root_path = resolve_path(root_raw, ctx.project_root)
         matches = _list_local_sync(root_path, remote_path, pattern)
         if not matches:
+            target_dir = (root_path / remote_path.strip("/")).resolve()
             raise FileNotFoundError(
-                f"No files matched '{pattern}' under synced folder {root_path / remote_path}."
+                format_missing_input_message(
+                    target_dir / pattern, root_path, label="pliku SharePoint (local_sync)"
+                )
             )
         if save_raw:
             safe_pipe = ctx.pipeline_name.replace("/", "_")

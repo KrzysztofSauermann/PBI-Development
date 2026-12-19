@@ -13,6 +13,7 @@ from rich.table import Table
 
 from pbi_cli.connectors.local_file import read_single_file
 from pbi_cli.context import PbiCliError
+from pbi_cli.reporting import format_missing_input_message
 
 console = Console()
 
@@ -58,9 +59,15 @@ def diff_files(
     """Compare two data files to verify ID replacements, row counts, and schema changes."""
     p_before = before.expanduser().resolve()
     p_after = after.expanduser().resolve()
-    for p in (p_before, p_after):
-        if not p.is_file():
-            console.print(f"[red]File not found:[/red] {p}")
+    for raw_p, resolved_p, lbl in (
+        (before, p_before, "pliku źródłowego (before)"),
+        (after, p_after, "pliku docelowego (after)"),
+    ):
+        if not resolved_p.is_file():
+            console.print(
+                f"[red]{escape(format_missing_input_message(raw_p, Path.cwd(), label=lbl))}[/red]",
+                soft_wrap=True,
+            )
             raise typer.Exit(code=1)
 
     try:
