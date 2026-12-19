@@ -176,6 +176,26 @@
       "problemMatcher": []
     },
     {
+      "label": "pbi: log tail (chronologiczny dziennik akcji)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["log", "tail", "--limit", "30"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: log stats (statystyki użycia i nieużywane narzędzia)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["log", "stats"],
+      "problemMatcher": []
+    },
+    {
       "label": "pytest: run test suite",
       "type": "shell",
       "command": "${workspaceFolder}/.venv/bin/pytest",

@@ -53,7 +53,8 @@ All project skills live in `.agents/skills/` (discovered automatically by GitHub
 - **Join two sources (CSV/XLSX/Parquet/SQLite):** `pbi join <left> <right> --how left|right|inner|full|semi|anti ...`
 - **Local SQLite warehouse:** `pbi db import ...` · `pbi db query ...` · `pbi db export --all --format both`
 - **Local CI quality gate (run before every commit):** `pbi flow run local-ci`
-- **Local browser operator UI (100% localhost `127.0.0.1`):** `pbi ui` (drag & drop uploads to `data/01_raw/` & `data/mappings/`, live inspect/profile, transform/join/SQLite, `.pbip` `pDataRoot`, `.env` & SharePoint sync browser)
+- **Local browser operator UI (100% localhost `127.0.0.1`):** `pbi ui` (6 tabs: dashboard, drag & drop uploads & transforms, join & SQLite, new report, `.env` & SharePoint sync, and Action Log & Tool Stats)
+- **Action log & tool-usage analytics (`logs/actions/actions.jsonl`):** Every CLI command and UI action is logged automatically as an MCP-style tool call (`pbi.<cmd>[.<subcmd>]`, zero secrets). When running `pbi` commands as GitHub Copilot, pass `--actor github-copilot` (or set `PBI_ACTOR=github-copilot`) so tool analytics accurately distinguish agent actions from human actions. Inspect via `pbi log tail` and `pbi log stats`.
 
 ## Mandatory Guardrails
 

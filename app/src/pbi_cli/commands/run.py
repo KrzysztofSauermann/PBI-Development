@@ -11,6 +11,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from pbi_cli.action_log import record_action_detail
 from pbi_cli.config import (
     discover_pipeline_paths,
     find_project_root,
@@ -192,6 +193,20 @@ def run(
         typer.echo(json.dumps(json_results, indent=2, ensure_ascii=False))
     elif not dry_run and all_generated_files:
         print_generated_files(console, all_generated_files, manifests=manifest_paths)
+
+    record_action_detail(
+        summary=(
+            f"Ran {len(paths)} pipeline(s): "
+            f"{'failed' if any_failed else ('dry_run' if dry_run else 'ok')}"
+        ),
+        outputs=all_generated_files,
+        metrics={
+            "pipelines_count": len(paths),
+            "outputs_count": len(all_generated_files),
+            "dry_run": dry_run,
+            "skip_missing": skip_missing,
+        },
+    )
 
     if any_failed:
         raise typer.Exit(code=1)

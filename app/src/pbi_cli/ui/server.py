@@ -14,6 +14,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from pbi_cli.action_log import (
+    clear_action_log,
+    compute_action_stats,
+    read_action_events,
+    record_action_detail,
+    track_action,
+)
 from pbi_cli.context import PbiCliError
 from pbi_cli.ui.service import MAX_UPLOAD_BYTES, PbiUiService, _ensure_within
 
@@ -239,6 +246,38 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(svc.get_auth_status())
             elif path == "/api/sharepoint/local":
                 self._send_json(svc.list_sharepoint_sync_files(q("subpath")))
+            elif path == "/api/logs/actions":
+                lim_raw = q("limit", "100")
+                limit = int(lim_raw) if lim_raw.isdigit() else 100
+                days_raw = q("days", "")
+                days = int(days_raw) if days_raw.isdigit() else None
+                self._send_json(
+                    {
+                        "events": read_action_events(
+                            self.server.project_root,
+                            limit=limit,
+                            tool=q("tool") or None,
+                            actor=q("actor") or None,
+                            surface=q("surface") or None,
+                            status=q("status") or None,
+                            search=q("search") or None,
+                            since_days=days,
+                        )
+                    }
+                )
+            elif path == "/api/logs/stats":
+                from pbi_cli.main import collect_registered_tool_names, create_app
+
+                days_raw = q("days", "")
+                days = int(days_raw) if days_raw.isdigit() else None
+                registered = collect_registered_tool_names(create_app())
+                self._send_json(
+                    compute_action_stats(
+                        self.server.project_root,
+                        since_days=days,
+                        registered_tools=registered,
+                    )
+                )
             else:
                 self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
         except (PbiCliError, ValueError) as exc:
@@ -266,102 +305,239 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
             return vals[0] if vals else default
 
         svc = self.server.service
+        root = self.server.project_root
         try:
             if path == "/api/upload":
                 payload = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
-                res = svc.save_upload(
-                    target=q("target", "raw"),
-                    subdir=q("subdir", ""),
-                    filename=unquote(q("filename", "")),
-                    payload=payload,
-                )
+                target = q("target", "raw")
+                subdir = q("subdir", "")
+                filename = unquote(q("filename", ""))
+                with track_action(
+                    root,
+                    tool="pbi.upload",
+                    surface="ui",
+                    args={
+                        "target": target,
+                        "subdir": subdir,
+                        "filename": filename,
+                        "size_bytes": len(payload),
+                    },
+                ):
+                    res = svc.save_upload(
+                        target=target,
+                        subdir=subdir,
+                        filename=filename,
+                        payload=payload,
+                    )
+                    record_action_detail(
+                        summary=f"Uploaded {filename} -> {res['saved_path']}",
+                        outputs=[res["saved_path"]],
+                        metrics={"size_kb": res["size_kb"]},
+                    )
                 self._send_json(res, HTTPStatus.CREATED)
                 return
 
             body = self._read_json()
 
+            if path == "/api/logs/clear":
+                cleared = clear_action_log(root)
+                self._send_json({"cleared": cleared})
+                return
+
             if path == "/api/run":
-                self._send_json(
-                    svc.run_pipelines(
-                        target=str(body.get("target") or "all"),
-                        skip_missing=bool(body.get("skip_missing", True)),
-                        dry_run=bool(body.get("dry_run", False)),
+                args = {
+                    "target": str(body.get("target") or "all"),
+                    "skip_missing": bool(body.get("skip_missing", True)),
+                    "dry_run": bool(body.get("dry_run", False)),
+                }
+                with track_action(root, tool="pbi.run", surface="ui", args=args):
+                    res = svc.run_pipelines(**args)
+                    outs = [
+                        o
+                        for r in res.get("results", [])
+                        for d in r.get("datasets", [])
+                        for o in d.get("outputs", [])
+                    ]
+                    record_action_detail(
+                        summary=f"UI run ({args['target']}): {res['status']}",
+                        outputs=outs,
+                        metrics={"pipelines": len(res.get("results", []))},
                     )
-                )
+                self._send_json(res)
             elif path == "/api/transform":
-                self._send_json(
-                    svc.run_transform(
-                        input_path=str(body.get("input_path") or ""),
-                        recipe=str(body.get("recipe") or ""),
-                        output_path=body.get("output_path"),
-                        dry_run=bool(body.get("dry_run", False)),
+                args = {
+                    "input_path": str(body.get("input_path") or ""),
+                    "recipe": str(body.get("recipe") or ""),
+                    "output_path": body.get("output_path"),
+                    "dry_run": bool(body.get("dry_run", False)),
+                }
+                with track_action(root, tool="pbi.transform", surface="ui", args=args):
+                    res = svc.run_transform(**args)
+                    outs = [o for d in res.get("datasets", []) for o in d.get("outputs", [])]
+                    record_action_detail(
+                        summary=f"UI transform ({args['recipe']}): {res['status']}",
+                        outputs=outs,
                     )
-                )
+                self._send_json(res)
             elif path == "/api/join":
-                self._send_json(svc.run_join(body))
+                with track_action(root, tool="pbi.join", surface="ui", args=body):
+                    res = svc.run_join(body)
+                    record_action_detail(
+                        summary=res.get("diagnostic", ""),
+                        outputs=[res["saved_output"]] if res.get("saved_output") else [],
+                        metrics={
+                            "rows_left": res.get("rows_left"),
+                            "rows_right": res.get("rows_right"),
+                            "rows_out": res.get("rows_out"),
+                        },
+                    )
+                self._send_json(res)
             elif path == "/api/flow":
-                self._send_json(svc.run_flow_by_name(str(body.get("name") or "")))
+                flow_name = str(body.get("name") or "")
+                with track_action(
+                    root, tool="pbi.flow.run", surface="ui", args={"target": flow_name}
+                ):
+                    res = svc.run_flow_by_name(flow_name)
+                    record_action_detail(
+                        summary=f"Flow {flow_name}: {res['status']}",
+                        metrics={"steps": len(res.get("steps", []))},
+                    )
+                self._send_json(res)
             elif path == "/api/profile":
-                self._send_json(svc.generate_profile_report(str(body.get("path") or "")))
+                target_path = str(body.get("path") or "")
+                with track_action(
+                    root, tool="pbi.profile", surface="ui", args={"path": target_path}
+                ):
+                    res = svc.generate_profile_report(target_path)
+                    record_action_detail(
+                        summary=f"Generated HTML profile for {target_path}",
+                        outputs=[res["path"]],
+                    )
+                self._send_json(res)
             elif path == "/api/sqlite/import":
-                self._send_json(
-                    svc.import_to_sqlite(
-                        source_path=str(body.get("source_path") or ""),
-                        table_name=body.get("table_name"),
-                        if_exists=str(body.get("if_exists") or "replace"),
-                        separator=str(body.get("separator") or ";"),
-                        as_strings=bool(body.get("as_strings", True)),
-                        clean_cols=bool(body.get("clean_columns", True)),
+                args = {
+                    "source_path": str(body.get("source_path") or ""),
+                    "table_name": body.get("table_name"),
+                    "if_exists": str(body.get("if_exists") or "replace"),
+                    "separator": str(body.get("separator") or ";"),
+                    "as_strings": bool(body.get("as_strings", True)),
+                    "clean_cols": bool(body.get("clean_columns", True)),
+                }
+                with track_action(root, tool="pbi.db.import", surface="ui", args=args):
+                    res = svc.import_to_sqlite(**args)
+                    record_action_detail(
+                        summary=f"Imported {res['rows']} rows into SQLite table '{res['table']}'",
+                        outputs=[res["db_path"]],
+                        metrics={"rows": res["rows"], "cols": res["cols"]},
                     )
-                )
+                self._send_json(res)
             elif path == "/api/sqlite/query":
-                self._send_json(svc.query_sqlite(str(body.get("sql") or "")))
+                sql_txt = str(body.get("sql") or "")
+                with track_action(
+                    root, tool="pbi.db.query", surface="ui", args={"sql": sql_txt}
+                ):
+                    res = svc.query_sqlite(sql_txt)
+                    record_action_detail(
+                        summary=f"SQLite SELECT returned {res['rows_total']} rows",
+                        metrics={"rows_total": res["rows_total"]},
+                    )
+                self._send_json(res)
             elif path == "/api/sqlite/export":
-                self._send_json(
-                    svc.export_sqlite(
-                        mode=str(body.get("mode") or "single_workbook"),
-                        fmt=str(body.get("format") or "both"),
+                args = {
+                    "mode": str(body.get("mode") or "single_workbook"),
+                    "fmt": str(body.get("format") or "both"),
+                }
+                with track_action(root, tool="pbi.db.export", surface="ui", args=args):
+                    res = svc.export_sqlite(**args)
+                    record_action_detail(
+                        summary=f"Exported {res['tables_count']} SQLite tables ({args['mode']})",
+                        outputs=res["files"],
+                        metrics={"files_count": len(res["files"])},
                     )
-                )
+                self._send_json(res)
             elif path == "/api/init":
-                self._send_json(
-                    svc.create_report_or_recipe(
-                        name=str(body.get("name") or ""),
-                        kind=str(body.get("kind") or "report"),
-                        source_type=str(body.get("source_type") or "local_file"),
-                        with_pbip=bool(body.get("with_pbip", True)),
-                    ),
-                    HTTPStatus.CREATED,
-                )
+                args = {
+                    "name": str(body.get("name") or ""),
+                    "kind": str(body.get("kind") or "report"),
+                    "source_type": str(body.get("source_type") or "local_file"),
+                    "with_pbip": bool(body.get("with_pbip", True)),
+                }
+                with track_action(root, tool="pbi.init", surface="ui", args=args):
+                    res = svc.create_report_or_recipe(**args)
+                    out_p = res.get("pbip_file") or res.get("created_path") or res.get("report_dir")
+                    record_action_detail(
+                        summary=f"Initialized {args['kind']} '{args['name']}'",
+                        outputs=[out_p] if out_p else [],
+                    )
+                self._send_json(res, HTTPStatus.CREATED)
             elif path == "/api/pbip/param":
-                self._send_json(
-                    svc.update_pbip_param(
-                        str(body.get("report") or ""),
-                        str(body.get("param_name") or "pDataRoot"),
-                        str(body.get("value") or ""),
+                rep = str(body.get("report") or "")
+                pname = str(body.get("param_name") or "pDataRoot")
+                pval = str(body.get("value") or "")
+                with track_action(
+                    root,
+                    tool="pbi.pbip.set-param",
+                    surface="ui",
+                    args={"report": rep, "param_name": pname},
+                ):
+                    res = svc.update_pbip_param(rep, pname, pval)
+                    record_action_detail(
+                        summary=f"Updated PBIP parameter {pname} for '{rep}'",
+                        outputs=[res["updated"]],
                     )
-                )
+                self._send_json(res)
             elif path == "/api/pbip/add-table":
-                self._send_json(
-                    svc.pbip_add_table(
-                        str(body.get("report") or ""),
-                        str(body.get("source_path") or ""),
-                        table_name=body.get("table_name"),
+                rep = str(body.get("report") or "")
+                src_p = str(body.get("source_path") or "")
+                tname = body.get("table_name")
+                with track_action(
+                    root,
+                    tool="pbi.pbip.add-table",
+                    surface="ui",
+                    args={"report": rep, "source_path": src_p, "table_name": tname},
+                ):
+                    res = svc.pbip_add_table(rep, src_p, table_name=tname)
+                    record_action_detail(
+                        summary=f"Added TMDL table ({res['columns']} cols) to '{rep}'",
+                        outputs=[res["tmdl"]],
                     )
-                )
+                self._send_json(res)
             elif path == "/api/settings":
-                self._send_json(svc.update_settings(body))
+                # Security: log ONLY which key names were updated, NEVER their values
+                with track_action(
+                    root,
+                    tool="pbi.settings.update",
+                    surface="ui",
+                    args={"updated_keys": sorted(str(k) for k in body)},
+                ):
+                    res = svc.update_settings(body)
+                self._send_json(res)
             elif path == "/api/auth/login":
-                self._send_json(svc.auth_login(method=str(body.get("method") or "interactive")))
+                method = str(body.get("method") or "interactive")
+                with track_action(
+                    root, tool="pbi.auth.login", surface="ui", args={"method": method}
+                ):
+                    res = svc.auth_login(method=method)
+                self._send_json(res)
             elif path == "/api/auth/logout":
-                self._send_json(svc.auth_logout())
+                with track_action(root, tool="pbi.auth.logout", surface="ui", args={}):
+                    res = svc.auth_logout()
+                self._send_json(res)
             elif path == "/api/sharepoint/copy":
-                self._send_json(
-                    svc.copy_from_sharepoint_sync(
-                        str(body.get("sp_path") or ""),
-                        str(body.get("dest_subdir") or ""),
+                sp_p = str(body.get("sp_path") or "")
+                dest_s = str(body.get("dest_subdir") or "")
+                with track_action(
+                    root,
+                    tool="pbi.sharepoint.copy",
+                    surface="ui",
+                    args={"sp_path": sp_p, "dest_subdir": dest_s},
+                ):
+                    res = svc.copy_from_sharepoint_sync(sp_p, dest_s)
+                    record_action_detail(
+                        summary=f"Copied SharePoint file -> {res['copied_to']}",
+                        outputs=[res["copied_to"]],
                     )
-                )
+                self._send_json(res)
             else:
                 self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
         except (PbiCliError, ValueError) as exc:
@@ -385,7 +561,15 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
         try:
             if parsed.path == "/api/files/raw":
                 rel = qs.get("path", [""])[0]
-                self._send_json(self.server.service.delete_raw_file(rel))
+                with track_action(
+                    self.server.project_root,
+                    tool="pbi.files.delete",
+                    surface="ui",
+                    args={"path": rel},
+                ):
+                    res = self.server.service.delete_raw_file(rel)
+                    record_action_detail(summary=f"Deleted raw file {rel}")
+                self._send_json(res)
             else:
                 self._send_json(
                     {"error": f"Unknown endpoint: {parsed.path}"}, HTTPStatus.NOT_FOUND

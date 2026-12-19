@@ -135,6 +135,7 @@
     });
     if (name === 'settings') loadSharePointLocal();
     if (name === 'join-db') loadSqlite();
+    if (name === 'logs') loadActionLogsAndStats();
   }
 
   tabBtns.forEach((btn, idx) => {
@@ -877,6 +878,148 @@
     }
   }
   document.getElementById('btnReloadSp').addEventListener('click', () => loadSharePointLocal(state.spSubpath));
+
+  // ---------- Action Log & Tool Stats ----------
+  async function loadActionLogsAndStats() {
+    const days = document.getElementById('logStatsDays').value;
+    const qsStats = days ? `?days=${encodeURIComponent(days)}` : '';
+    const qsLogs = new URLSearchParams({
+      limit: document.getElementById('logFilterLimit').value || '50',
+      surface: document.getElementById('logFilterSurface').value,
+      actor: document.getElementById('logFilterActor').value,
+      status: document.getElementById('logFilterStatus').value,
+      search: document.getElementById('logFilterSearch').value.trim(),
+      days,
+    });
+    try {
+      const [stats, logsData] = await Promise.all([
+        api(`/api/logs/stats${qsStats}`),
+        api(`/api/logs/actions?${qsLogs.toString()}`),
+      ]);
+      renderLogStats(stats);
+      renderActionLogTable(logsData.events || []);
+    } catch (err) {
+      toast(`Błąd odczytu logów: ${err.message}`, 'err');
+    }
+  }
+
+  function renderLogStats(stats) {
+    const cards = [
+      { num: stats.total_calls, lbl: 'Łącznie wywołań narzędzi', cls: '' },
+      { num: `${stats.success_rate_pct}%`, lbl: `Sukces (${stats.ok_calls} ok)`, cls: 'teal' },
+      { num: stats.agent_calls, lbl: 'Wywołania agentów AI', cls: 'slate' },
+      { num: stats.failed_calls, lbl: 'Błędy do analizy', cls: '' },
+      { num: `${stats.unique_tools_used} / ${stats.total_catalog_tools}`, lbl: 'Użyte narzędzia z katalogu', cls: 'teal' },
+    ];
+    document.getElementById('logStatsCards').innerHTML = cards.map((c) => `
+      <div class="stat-box ${c.cls}">
+        <div class="stat-num">${esc(c.num)}</div>
+        <div class="stat-lbl">${esc(c.lbl)}</div>
+      </div>
+    `).join('');
+
+    const toolWrap = document.getElementById('toolStatsTableWrap');
+    if (!stats.tools?.length) {
+      toolWrap.innerHTML = '<p class="hint" style="padding:0.8rem">Brak jeszcze zarejestrowanych wywołań narzędzi.</p>';
+    } else {
+      const maxCalls = Math.max(...stats.tools.map((t) => t.calls), 1);
+      const rows = stats.tools.map((t) => {
+        const pct = Math.max(6, Math.round((t.calls / maxCalls) * 100));
+        return `
+          <tr>
+            <td><code>${esc(t.tool)}</code> <span class="hint">${esc(t.category)}</span></td>
+            <td><span class="usage-bar-track"><span class="usage-bar-fill" style="inline-size:${pct}%"></span></span><strong>${t.calls}</strong></td>
+            <td>${t.success_rate_pct}%</td>
+            <td>${t.agent_calls}</td>
+            <td>${t.avg_ms} ms</td>
+          </tr>
+        `;
+      }).join('');
+      toolWrap.innerHTML = `<table><thead><tr><th>Narzędzie (Tool)</th><th>Wywołania</th><th>Sukces</th><th>Agenci</th><th>Śr. czas</th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    const actors = Object.entries(stats.by_actor_detail || {});
+    const surfaces = Object.entries(stats.by_surface || {});
+    document.getElementById('actorBreakdownBox').innerHTML = (actors.length || surfaces.length)
+      ? `
+        <div class="meta-bar">${actors.map(([k, v]) => `<span class="badge badge-slate">${esc(k)}: ${v}</span>`).join('')}</div>
+        <div class="meta-bar" style="margin-block-end:0">${surfaces.map(([k, v]) => `<span class="badge badge-teal">${esc(k)}: ${v}</span>`).join('')}</div>
+      `
+      : '<p class="hint" style="margin:0">Brak danych o aktorach.</p>';
+
+    const unused = stats.unused_tools || [];
+    document.getElementById('unusedCountBadge').textContent = String(unused.length);
+    document.getElementById('unusedToolsBox').innerHTML = unused.length
+      ? unused.map((t) => `<span class="col-chip">${esc(t)}</span>`).join('')
+      : '<span class="badge badge-teal">Wszystkie narzędzia w katalogu zostały użyte!</span>';
+
+    const errs = stats.recent_errors || [];
+    document.getElementById('errorsCountBadge').textContent = String(errs.length);
+    document.getElementById('recentErrorsBox').innerHTML = errs.length
+      ? errs.slice(0, 6).map((e) => `
+          <div class="list-row">
+            <div>
+              <code>${esc(e.tool)}</code> <span class="hint">${esc(String(e.timestamp_utc || '').slice(0, 19).replace('T', ' '))} · ${esc(e.actor)}</span>
+              <div style="color:var(--crimson);font-size:0.8rem">${esc(e.error || e.error_type || 'Błąd')}</div>
+            </div>
+          </div>
+        `).join('')
+      : '<p class="hint" style="margin:0">Brak błędów w wybranym okresie.</p>';
+  }
+
+  function renderActionLogTable(events) {
+    const wrap = document.getElementById('actionLogTableWrap');
+    if (!events.length) {
+      wrap.innerHTML = '<p class="hint" style="padding:0.8rem">Brak wpisów pasujących do filtrów.</p>';
+      return;
+    }
+    const rows = events.map((ev) => {
+      const ts = String(ev.timestamp_utc || '').slice(0, 19).replace('T', ' ');
+      const stCls = ev.status === 'ok' ? 'badge-teal' : (ev.status === 'interrupted' ? 'badge-amber' : 'badge-crimson');
+      const actorCls = ev.actor === 'agent' ? 'badge-amber' : 'badge-slate';
+      const detailObj = { args: ev.args || {}, outputs: ev.outputs || [], metrics: ev.metrics || {} };
+      if (ev.error) detailObj.error = ev.error;
+      return `
+        <tr>
+          <td style="white-space:nowrap"><code>${esc(ts)}</code></td>
+          <td><code>${esc(ev.tool)}</code></td>
+          <td><span class="badge ${actorCls}">${esc(ev.actor_detail || ev.actor)}</span></td>
+          <td><span class="badge badge-slate">${esc(ev.surface)}</span></td>
+          <td><span class="badge ${stCls}">${esc(ev.status)}</span></td>
+          <td style="white-space:nowrap">${ev.duration_ms} ms</td>
+          <td>
+            ${ev.summary ? `<div>${esc(ev.summary)}</div>` : ''}
+            ${ev.error ? `<div style="color:var(--crimson)">${esc(ev.error)}</div>` : ''}
+            <details class="log-detail">
+              <summary>Argumenty / metryki</summary>
+              <pre>${esc(JSON.stringify(detailObj, null, 2))}</pre>
+            </details>
+          </td>
+        </tr>
+      `;
+    }).join('');
+    wrap.innerHTML = `<table><thead><tr><th>Czas (UTC)</th><th>Narzędzie</th><th>Aktor</th><th>Pow.</th><th>Status</th><th>Czas</th><th>Szczegóły</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  ['logStatsDays', 'logFilterSurface', 'logFilterActor', 'logFilterStatus', 'logFilterLimit'].forEach((id) => {
+    document.getElementById(id).addEventListener('change', () => loadActionLogsAndStats());
+  });
+  let searchTimer = null;
+  document.getElementById('logFilterSearch').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadActionLogsAndStats(), 220);
+  });
+  document.getElementById('btnReloadLogs').addEventListener('click', () => loadActionLogsAndStats());
+  document.getElementById('btnClearLogs').addEventListener('click', async () => {
+    if (!confirm('Wyczyścić lokalny plik logs/actions/actions.jsonl?')) return;
+    try {
+      await api('/api/logs/clear', { method: 'POST', json: {} });
+      toast('Wyczyszczono lokalny dziennik akcji');
+      await loadActionLogsAndStats();
+    } catch (err) {
+      toast(err.message, 'err');
+    }
+  });
 
   // ---------- Global Header Actions ----------
   document.getElementById('btnRunAllOffline').addEventListener('click', async (e) => {

@@ -272,7 +272,8 @@ W **Harmonogramie zadań Windows** (*Task Scheduler*) utwórz zadanie z akcją:
 | `pbi list [pipelines\|recipes\|connectors\|transforms\|validators\|writers]` | Wyświetla wykryte pipeline'y, przepisy lub zarejestrowane komponenty. |
 | `pbi inspect <plik>` | Szybki podgląd CSV/XLSX/Parquet/SQLite (arkusze, tabele Excela/SQLite, typy, nulle, próbka). |
 | `pbi profile <plik>` | Generuje offline'owy raport jakości danych HTML (otwierany w przeglądarce / VS Code). |
-| `pbi ui [--port 8765] [--no-browser]` | Uruchamia 100% lokalny panel przeglądarkowy (`127.0.0.1`) do wrzucania plików (drag & drop), uruchamiania pipeline'ów/transformacji/joinów, obsługi SQLite i konfiguracji `.env` / SharePoint / DPAPI. |
+| `pbi ui [--port 8765] [--no-browser]` | Uruchamia 100% lokalny panel przeglądarkowy (`127.0.0.1`) z 6 zakładkami: pulpitem raportów, drag & drop plików, transformacjami, join/SQLite, `init`, ustawieniami `.env`/SharePoint/DPAPI oraz **Dziennikiem akcji & Statystykami**. |
+| `pbi log tail\|stats\|clear` | Chronologiczny, lokalny action log (w konwencji wywołań tooli MCP, `logs/actions/actions.jsonl`, bez sekretów) oraz statystyki używanych i **nieużywanych** narzędzi CLI/UI z podziałem na aktorów (`--actor copilot`, `human`, `pbi-flow`). |
 | `pbi init <nazwa> [--type report\|recipe] [--source local_file\|sharepoint\|database] [--pbip\|--no-pbip]` | Tworzy szkielet raportu w `app/reports/<nazwa>/` (z `.pbip` TMDL+PBIR, `pbix/`, `pipelines/`, `data/01_raw/<nazwa>/`) lub przepisu w `app/recipes/<nazwa>.yaml`. |
 | `pbi pbip init\|inspect\|validate\|set-param\|add-table` | Obsługa projektów `.pbip` (TMDL + PBIR): podgląd tabel/miar/stron, walidacja wcięć TAB i JSON, zmiana `pDataRoot`, generowanie tabeli TMDL z pliku XLSX/CSV. |
 | `pbi transform <plik> --recipe <przepis> [--output <plik>] [--json]` | Przerabia wskazany zewnętrzny plik Excel/CSV (mapowanie ID, reguły, kwarantanna) i pokazuje raport zmian. |

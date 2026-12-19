@@ -1020,8 +1020,8 @@
 
           <div class="grid-4">
             <div class="stat-card">
-              <div class="stat-num">17</div>
-              <div class="stat-label">komend CLI <code>pbi</code> (w tym lokalny panel Web UI <code>pbi ui</code>, ETL, joiny, SQLite, <code>.pbip</code>, flow, DPAPI)</div>
+              <div class="stat-num">18</div>
+              <div class="stat-label">komend CLI <code>pbi</code> (w tym lokalny Web UI <code>pbi ui</code>, action log <code>pbi log</code>, ETL, joiny, SQLite, <code>.pbip</code>, flow, DPAPI)</div>
             </div>
             <div class="stat-card teal">
               <div class="stat-num">15</div>
@@ -1032,7 +1032,7 @@
               <div class="stat-label">gotowych transformacji YAML i walidatorów jakości (w tym polski NIP)</div>
             </div>
             <div class="stat-card">
-              <div class="stat-num">39 / 39</div>
+              <div class="stat-num">42 / 42</div>
               <div class="stat-label">testów <code>pytest</code> + lokalne CI/CD (<code>pbi flow run local-ci</code>)</div>
             </div>
           </div>
@@ -1475,7 +1475,11 @@
                 </tr>
                 <tr>
                   <td><code>pbi ui [--port 8765]</code></td>
-                  <td>Uruchamia <strong>100% lokalny panel Web UI</strong> (tylko <code>127.0.0.1</code> + token CSRF, zero zewnętrznych paczek): drag &amp; drop plików do <code>data/01_raw/</code> i <code>data/mappings/</code>, <code>inspect</code>, <code>transform</code>, kreator <code>join</code>, SQLite, <code>init</code> oraz ustawienia <code>.env</code> i przeglądarka SharePoint <code>local_sync</code>.</td>
+                  <td>Uruchamia <strong>100% lokalny panel Web UI</strong> (tylko <code>127.0.0.1</code> + token CSRF, zero zewnętrznych paczek): drag &amp; drop plików do <code>data/01_raw/</code> i <code>data/mappings/</code>, <code>inspect</code>, <code>transform</code>, kreator <code>join</code>, SQLite, <code>init</code>, ustawienia <code>.env</code>/SharePoint oraz zakładka <strong>Dziennik akcji &amp; Statystyki</strong>.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi log tail | stats | clear</code></td>
+                  <td>Szczegółowy, bezsekretowy dziennik wszystkich wywołań CLI i UI w konwencji tooli MCP (<code>logs/actions/actions.jsonl</code>, opcjonalnie <code>pbi --actor copilot ...</code>) wraz ze statystykami używanych i <strong>nieużywanych narzędzi</strong> oraz listą ostatnich błędów.</td>
                 </tr>
               </tbody>
             </table>

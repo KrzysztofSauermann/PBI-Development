@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -170,14 +171,23 @@ def load_flow(
 
 
 def _run_subprocess(
-    cmd: list[str] | str, *, cwd: Path, use_shell: bool = False
+    cmd: list[str] | str,
+    *,
+    cwd: Path,
+    use_shell: bool = False,
+    extra_env: dict[str, str] | None = None,
 ) -> tuple[bool, str]:
+    env = None
+    if extra_env:
+        env = dict(os.environ)
+        env.update(extra_env)
     proc = subprocess.run(
         cmd,
         cwd=str(cwd),
         shell=use_shell,
         capture_output=True,
         text=True,
+        env=env,
     )
     output = (proc.stdout + "\n" + proc.stderr).strip()
     tail = "\n".join(output.splitlines()[-6:]) if output else ""
@@ -187,7 +197,11 @@ def _run_subprocess(
 
 
 def _run_pbi_subcommand(args: list[str], cwd: Path) -> tuple[bool, str]:
-    return _run_subprocess([sys.executable, "-m", "pbi_cli.main", *args], cwd=cwd)
+    return _run_subprocess(
+        [sys.executable, "-m", "pbi_cli.main", *args],
+        cwd=cwd,
+        extra_env={"PBI_ACTOR": "pbi-flow"},
+    )
 
 
 def _execute_step(step: FlowStepSpec, project_root: Path) -> tuple[bool, str]:

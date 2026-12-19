@@ -11,6 +11,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from pbi_cli.action_log import record_action_detail
 from pbi_cli.config import (
     find_project_root,
     parse_param_overrides,
@@ -106,6 +107,15 @@ def transform_file(
     except PbiCliError as exc:
         console.print(f"[red]Transform failed:[/red] {escape(str(exc))}")
         raise typer.Exit(code=1) from exc
+
+    rows_in = sum(d.rows_in for d in result.datasets)
+    rows_out = sum(d.rows_out for d in result.datasets)
+    out_files = [o for d in result.datasets for o in d.outputs]
+    record_action_detail(
+        summary=f"transform {recipe_slug}: {result.status} ({rows_in} -> {rows_out} rows)",
+        outputs=out_files,
+        metrics={"recipe": recipe_slug, "rows_in": rows_in, "rows_out": rows_out},
+    )
 
     if json_output:
         typer.echo(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))

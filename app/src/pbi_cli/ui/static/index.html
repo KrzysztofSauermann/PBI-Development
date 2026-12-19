@@ -43,6 +43,9 @@
       <button type="button" class="tab-btn" role="tab" id="tab-btn-settings" aria-selected="false" data-tab="settings">
         Ustawienia &amp; SharePoint
       </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-logs" aria-selected="false" data-tab="logs">
+        Dziennik akcji &amp; Statystyki
+      </button>
     </nav>
 
     <!-- Main Content -->
@@ -484,6 +487,93 @@
               <div id="spBrowserWrap" class="table-wrap"></div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 6: ACTION LOG & ANALYTICS ==================== -->
+      <section class="panel" id="panel-logs" role="tabpanel" aria-labelledby="tab-btn-logs" hidden>
+        <div class="section-head" style="margin-block-start:0">
+          <h2>Statystyki narzędzi (MCP-style tool calls)</h2>
+          <div class="btn-row">
+            <select id="logStatsDays" class="compact-select" aria-label="Zakres czasu statystyk">
+              <option value="">Cała historia</option>
+              <option value="7">Ostatnie 7 dni</option>
+              <option value="30">Ostatnie 30 dni</option>
+            </select>
+            <button type="button" class="btn btn-sm" id="btnReloadLogs">↻ Odśwież</button>
+            <button type="button" class="btn btn-sm btn-danger" id="btnClearLogs">Wyczyść log</button>
+          </div>
+        </div>
+
+        <div class="stats-row" id="logStatsCards"></div>
+
+        <div class="split-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>Najczęściej używane narzędzia</h3>
+              <span class="badge badge-teal">CLI + UI + Flow</span>
+            </div>
+            <div id="toolStatsTableWrap" class="table-wrap"></div>
+          </div>
+
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>Kto wywołuje narzędzia (Aktorzy &amp; Powierzchnie)</h3>
+              </div>
+              <div id="actorBreakdownBox"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Nieużywane narzędzia (0 wywołań)</h3>
+                <span class="badge badge-amber" id="unusedCountBadge">0</span>
+              </div>
+              <p class="hint">Narzędzia zarejestrowane w CLI/UI, które jeszcze nie zostały użyte w wybranym okresie — przydatne do oceny co warto uprościć lub lepiej wypromować agentom.</p>
+              <div id="unusedToolsBox" class="col-chips"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Ostatnie błędy do diagnozy</h3>
+                <span class="badge badge-crimson" id="errorsCountBadge">0</span>
+              </div>
+              <div id="recentErrorsBox" class="list-stack"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Chronologiczny dziennik akcji (<code>logs/actions/actions.jsonl</code>)</h3>
+            <span class="badge badge-slate">Bez sekretów / haseł / tokenów</span>
+          </div>
+          <div class="log-filters">
+            <input type="search" id="logFilterSearch" placeholder="Szukaj po nazwie narzędzia, pliku, błędzie..." aria-label="Szukaj w logu akcji">
+            <select id="logFilterSurface" aria-label="Filtruj powierzchnię">
+              <option value="">Powierzchnia: wszystkie</option>
+              <option value="cli">cli</option>
+              <option value="ui">ui</option>
+              <option value="flow">flow</option>
+            </select>
+            <select id="logFilterActor" aria-label="Filtruj aktora">
+              <option value="">Aktor: wszyscy</option>
+              <option value="agent">agent (Copilot / AI)</option>
+              <option value="human">human (terminal / UI)</option>
+              <option value="automation">automation (flow / scheduler)</option>
+            </select>
+            <select id="logFilterStatus" aria-label="Filtruj status">
+              <option value="">Status: wszystkie</option>
+              <option value="ok">ok</option>
+              <option value="failed">failed</option>
+            </select>
+            <select id="logFilterLimit" aria-label="Liczba wierszy">
+              <option value="50">50 ostatnich</option>
+              <option value="150">150 ostatnich</option>
+              <option value="500">500 ostatnich</option>
+            </select>
+          </div>
+          <div id="actionLogTableWrap" class="table-wrap"></div>
         </div>
       </section>
 
