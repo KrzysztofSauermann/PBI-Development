@@ -2,12 +2,18 @@
 
 Dokument opisuje docelową konfigurację środowiska dla raportów **Power BI** na **Windows (bez CI/CD)** z bazą **PostgreSQL**, **SharePointem przez lokalną synchronizację OneDrive**, plikami **`.pbix` w Git**, wyjściami **`xlsx`/`csv`** oraz silnikiem **Polars**.
 
-## 1. Podział odpowiedzialności
+## 1. Podział architektury: `app/` (część aplikacyjna) vs `data/` (część danych)
+
+Repozytorium jest wyraźnie rozdzielone na dwa główne katalogi:
+- **`app/` (część aplikacyjna):** cały kod CLI (`app/src/pbi_cli/`), pluginy (`app/extensions/`), przepisy (`app/recipes/`), definicje raportów i `.pbix` (`app/reports/`), wspólne wymiary (`app/shared/`), lokalne CI/CD (`app/flows/`), Power Automate (`app/automations/`), skrypty PowerShell (`app/scripts/`), schemat YAML (`app/schemas/`) i testy (`app/tests/`).
+- **`data/` (część danych):** wszystkie pliki danych w jednym miejscu — warstwy Medallion (`data/01_raw/`, `data/02_staging/`, `data/03_curated/` — gitignored) oraz wersjonowane słowniki (`data/mappings/`) i syntetyczne próbki (`data/samples/`).
+
+## 2. Podział odpowiedzialności
 
 | Warstwa | Narzędzie | Za co odpowiada |
 | :--- | :--- | :--- |
 | **Odbiór plików M365** | Power Automate + OneDrive (local sync) | Zbieranie załączników z maila i plików na SharePoint do `00_inbox/`, archiwizacja do `01_archive/`, automatyczna synchronizacja na dysk Windows. |
-| **Uruchamianie** | Ręcznie (PowerShell) lub **Harmonogram zadań Windows** (`scripts/run-pipeline.ps1`) | Powtarzalne odpalanie pipeline'ów o zadanej godzinie z zapisem logów do `logs/` (opcjonalnie Power Automate Desktop). |
+| **Uruchamianie** | Ręcznie (PowerShell), VS Code (`launch.json` / `tasks.json`), `pbi flow` lub **Harmonogram zadań Windows** (`app/scripts/run-flow.ps1`) | Powtarzalne odpalanie pipeline'ów i lokalnych przepływów CI/CD z zapisem logów do `logs/` (oraz `pbi flow watch`). |
 | **Pobieranie i transformacja (ETL)** | `pbi` CLI (Python + **Polars** + YAML) | Czyszczenie „brudnych” Exceli/CSV, pobieranie z PostgreSQL, normalizacja polskich formatów, łączenie źródeł, walidacja jakości danych, atomowy zapis. |
 | **Warstwy danych** | Medallion (`01_raw` → `02_staging` → `03_curated`) | Oddzielenie surowych plików od gotowych tabel `xlsx`/`csv` dla Power BI. |
 | **Raport i model** | Power BI Desktop (**`.pbix`** w Git jako plik binarny) | Lekkie Power Query (parametr `pDataRoot`), schemat gwiazdy (`dim_*` / `fact_*`), jawne miary DAX, wizualizacje. |
@@ -83,10 +89,10 @@ To najczęstszy scenariusz: dostajesz zewnętrzny Excel od dostawcy/partnera, kt
 ### E. Wspólne wymiary (`shared/`)
 - `shared/pipelines/dim_calendar.yaml` generuje wspólny polski kalendarz (`xlsx` + `csv`) ze świętami (w tym ruchomymi i Wigilią od 2025 r.).
 
-## 5. Rozszerzalność CLI (bez edycji `src/pbi_cli/`)
+## 5. Rozszerzalność CLI (bez edycji `app/src/pbi_cli/`)
 
-1. **Hook raportu:** funkcja `(df, ctx, **kwargs) -> pl.DataFrame` w `reports/<raport>/pipelines/transforms.py`.
-2. **Plugin projektu w `extensions/*.py`:** automatycznie ładowany przy starcie `pbi`. Dekoratory `@register_connector`, `@register_transform`, `@register_validator`, `@register_writer` oraz `register(app: typer.Typer)` dla nowych komend (np. `pbi nbp`, `pbi refresh`). Przykład: `extensions/pl_helpers.py`.
+1. **Hook raportu:** funkcja `(df, ctx, **kwargs) -> pl.DataFrame` w `app/reports/<raport>/pipelines/transforms.py`.
+2. **Plugin projektu w `app/extensions/*.py`:** automatycznie ładowany przy starcie `pbi`. Dekoratory `@register_connector`, `@register_transform`, `@register_validator`, `@register_writer` oraz `register(app: typer.Typer)` dla nowych komend (np. `pbi nbp`, `pbi refresh`). Przykład: `app/extensions/pl_helpers.py`.
 3. **Zewnętrzna paczka Pythona:** `entry_points` w grupie `pbi_cli.plugins`.
 
 ## 6. Proponowany plan startu

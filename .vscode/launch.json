@@ -1,0 +1,201 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "pbi: install / reinstall CLI (postgres + dev)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pip",
+      "args": ["install", "-e", ".[postgres,dev]"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: install CLI + SharePoint Graph (postgres + sharepoint + dev)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pip",
+      "args": ["install", "-e", ".[postgres,sharepoint,dev]"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug doctor",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": ["doctor"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug run pipeline (wybierz nazwę)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": ["run", "${input:debugPipeline}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug transform external file (wybierz plik i przepis)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": [
+        "transform",
+        "${input:debugInputFile}",
+        "--recipe",
+        "${input:debugRecipe}"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug join (CSV + Excel demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": [
+        "join",
+        "data/samples/sales-demo/sales_2026_01.csv",
+        "data/mappings/products_map.xlsx",
+        "--left-on",
+        "SKU",
+        "--right-on",
+        "vendor_code",
+        "--how",
+        "left",
+        "--as-strings",
+        "--left-cols",
+        "Nr zamówienia:order_id,SKU:vendor_sku,Kwota netto:amount",
+        "--right-cols",
+        "canonical_sku,product_category:category"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug flow run daily-bi",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": ["flow", "run", "daily-bi"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug flow run local-ci",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": ["flow", "run", "local-ci"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug db tables (warehouse.sqlite)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": ["db", "tables"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pbi: debug auth login (Microsoft 365 + DPAPI)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": ["auth", "login"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pytest: debug current test file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-v"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
+      "name": "pytest: debug all tests",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-v"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "debugPipeline",
+      "type": "promptString",
+      "description": "Nazwa pipeline'u (np. sales-demo lub shared/dim_calendar)",
+      "default": "sales-demo"
+    },
+    {
+      "id": "debugInputFile",
+      "type": "promptString",
+      "description": "Ścieżka do pliku wejściowego Excel/CSV",
+      "default": "data/samples/external-orders/raw_orders_2026_03.xlsx"
+    },
+    {
+      "id": "debugRecipe",
+      "type": "promptString",
+      "description": "Nazwa przepisu w app/recipes/ (np. external-orders lub join-csv-excel)",
+      "default": "external-orders"
+    }
+  ]
+}

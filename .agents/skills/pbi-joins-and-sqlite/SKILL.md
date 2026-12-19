@@ -18,7 +18,7 @@ description: >-
 | Task | Preferred `pbi` Mechanism |
 | :--- | :--- |
 | Quick ad-hoc join of 2 files (e.g. Excel + CSV) picking columns | `pbi join <left> <right> --how ... --left-cols ... --right-cols ... -o out.xlsx` |
-| Repeatable cleaning + join of 2 sources (skip rows, clean Polish numbers, join, validate) | Recipe in `recipes/*.yaml` using `op: join` + `pbi transform` |
+| Repeatable cleaning + join of 2 sources (skip rows, clean Polish numbers, join, validate) | Recipe in `app/recipes/*.yaml` using `op: join` + `pbi transform` |
 | Cascading ID remapping with fallback rules & unmapped export | `op: lookup` (`only_if_null: true`) + `op: replace_when` + `op: quarantine` |
 | Staging 3+ Excel/CSV/Postgres tables locally, writing SQL `JOIN`/`VIEW`s, or incremental `append` without a DB server | Local SQLite via `pbi db import` → `pbi db query` → `pbi db export` (to `xlsx`/`csv` or `--single-workbook` for Power BI) |
 
@@ -69,7 +69,7 @@ Default DB path comes from `PBI_SQLITE_PATH` in `.env` (`data/02_staging/warehou
 1. **Import raw Excel/CSV/Parquet files into SQLite tables:**
    ```bash
    # Single file or glob into one table (with SQLite indexes for fast joins)
-   pbi db import "samples/sales-demo/sales_*.csv" --table raw_sales --sep ";" --as-strings --index sku,nr_zamowienia
+   pbi db import "data/samples/sales-demo/sales_*.csv" --table raw_sales --sep ";" --as-strings --index sku,nr_zamowienia
 
    # Import every sheet of a multi-tab Excel workbook as separate SQLite tables
    pbi db import workbook.xlsx --all-sheets-to-tables --as-strings
@@ -85,7 +85,7 @@ Default DB path comes from `PBI_SQLITE_PATH` in `.env` (`data/02_staging/warehou
    ```
 3. **Join / transform with SQL (preview, create reusable VIEW, or materialize TABLE):**
    ```bash
-   pbi db query --sql-file reports/my-report/pipelines/sql/fact_sales.sql --create-view v_fact_sales
+   pbi db query --sql-file app/reports/my-report/pipelines/sql/fact_sales.sql --create-view v_fact_sales
    pbi db query --sql "SELECT * FROM v_fact_sales WHERE qty > :min_qty" --param min_qty=1 --into-table fact_sales
    ```
 4. **Export clean tables/queries to Excel & CSV for Power BI (no ODBC driver needed!):**

@@ -12,12 +12,20 @@ Po otwarciu folderu `pbi-development` w VS Code kliknij **Install All** na powia
 | **SQLTools + PostgreSQL + SQLite drivers** (`mtxr.sqltools*`) | Pełny klient SQL do **PostgreSQL** i lokalnego **SQLite** wprost w VS Code (zastępuje DBeaver / pgAdmin; używa Node.js, bez sterowników ODBC!). |
 | **Excel Viewer** (`grapecity.gc-excelviewer`) | Podgląd plików `.xlsx` i `.csv` w VS Code **bez blokowania pliku przez MS Excel** (koniec z błędami `PermissionError` przy `pbi run`!). |
 | **Rainbow CSV** (`mechatroner.rainbow-csv`) | Kolorowanie kolumn w plikach `;` CSV i szybkie zapytania RBQL na plikach CSV. |
-| **YAML** (`redhat.vscode-yaml`) | Autouzupełnianie i walidacja na żywo w `recipes/*.yaml` i `pipelines/*.yaml` dzięki automatycznie podpiętemu `schemas/pipeline.schema.json` (regeneruj przez `pbi schema` po dodaniu pluginu). |
-| **Python + Ruff** (`ms-python.python`, `charliermarsh.ruff`) | Automatyczne korzystanie z `.venv`, uruchamianie testów i formatowanie kodu. |
+| **YAML** (`redhat.vscode-yaml`) | Autouzupełnianie i walidacja na żywo w `app/recipes/*.yaml` i `app/reports/*/pipelines/*.yaml` dzięki automatycznie podpiętemu `app/schemas/pipeline.schema.json` (regeneruj przez `pbi schema` po dodaniu pluginu). |
+| **Python + Debugpy + Ruff** (`ms-python.python`, `ms-python.debugpy`, `charliermarsh.ruff`) | Automatyczne korzystanie z `.venv`, instalacja i debugowanie CLI przez `F5` (`.vscode/launch.json`), uruchamianie testów i formatowanie kodu. |
 | **Markdown Preview Mermaid** (`bierner.markdown-mermaid`) | Podgląd diagramów schematu gwiazdy i przepływu danych w plikach `.md`. |
 | **TMDL** (`analysis-services.TMDL`) | Podświetlanie składni modeli semantycznych Power BI (na przyszłość dla `.pbip`). |
 
-## 2. Gotowe zadania w VS Code (`.vscode/tasks.json`)
+## 2. Debugowanie i instalacja CLI z VS Code (`.vscode/launch.json`)
+
+Otwórz panel **Run and Debug** (`Ctrl+Shift+D`), wybierz konfigurację i naciśnij **`F5`**:
+- **`pbi: install / reinstall CLI (postgres + dev)`** — uruchamia `pip install -e ".[postgres,dev]"` w zintegrowanym terminalu,
+- **`pbi: install CLI + SharePoint Graph (...)`** — doinstalowuje też `msal` i `httpx` pod `pbi auth login`,
+- **`pbi: debug run pipeline`**, **`pbi: debug transform external file`**, **`pbi: debug join`**, **`pbi: debug flow run daily-bi`**, **`pbi: debug auth login`** — debugowanie CLI z breakpointami w `app/src/pbi_cli/`, `app/extensions/` i `app/reports/*/pipelines/transforms.py`,
+- **`pytest: debug current test file`** / **`pytest: debug all tests`** — debugowanie testów krok po kroku.
+
+## 3. Gotowe zadania w VS Code (`.vscode/tasks.json`)
 
 Naciśnij `Ctrl+Shift+P` → **Tasks: Run Task**, aby kliknięciem uruchomić:
 - `pbi: doctor`, `pbi: validate --all`, `pbi: run --all`
@@ -32,7 +40,7 @@ Naciśnij `Ctrl+Shift+P` → **Tasks: Run Task**, aby kliknięciem uruchomić:
 Zamiast instalować ciężkie narzędzia do profilowania:
 
 ```powershell
-pbi profile samples/external-orders/raw_orders_2026_03.xlsx --skip-rows 2
+pbi profile data/samples/external-orders/raw_orders_2026_03.xlsx --skip-rows 2
 pbi profile data/02_staging/warehouse.sqlite
 ```
 
