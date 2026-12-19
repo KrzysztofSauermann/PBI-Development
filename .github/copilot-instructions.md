@@ -53,6 +53,7 @@ All project skills live in `.agents/skills/` (discovered automatically by GitHub
 - **Join two sources (CSV/XLSX/Parquet/SQLite):** `pbi join <left> <right> --how left|right|inner|full|semi|anti ...`
 - **Local SQLite warehouse:** `pbi db import ...` · `pbi db query ...` · `pbi db export --all --format both`
 - **Local CI quality gate (run before every commit):** `pbi flow run local-ci`
+- **Local browser operator UI (100% localhost `127.0.0.1`):** `pbi ui` (drag & drop uploads to `data/01_raw/` & `data/mappings/`, live inspect/profile, transform/join/SQLite, `.pbip` `pDataRoot`, `.env` & SharePoint sync browser)
 
 ## Mandatory Guardrails
 

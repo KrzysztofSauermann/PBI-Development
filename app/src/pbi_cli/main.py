@@ -23,6 +23,7 @@ from pbi_cli.commands.run import run
 from pbi_cli.commands.schema_cmd import export_schema
 from pbi_cli.commands.sharepoint_cmd import sharepoint_app
 from pbi_cli.commands.transform_cmd import transform_file
+from pbi_cli.commands.ui_cmd import launch_ui
 from pbi_cli.commands.validate_cmd import validate
 from pbi_cli.config import find_project_root
 from pbi_cli.registry import discover_plugins
@@ -63,6 +64,7 @@ def create_app() -> typer.Typer:
     app.command("diff")(diff_files)
     app.command("profile")(profile_data)
     app.command("schema")(export_schema)
+    app.command("ui")(launch_ui)
     app.add_typer(auth_app, name="auth")
     app.add_typer(db_app, name="db")
     app.add_typer(flow_app, name="flow")

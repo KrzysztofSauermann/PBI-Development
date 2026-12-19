@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="pbi-csrf-token" content="__PBI_CSRF_TOKEN__">
+  <title>pbi-development — Lokalny Panel Operatora</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="header-brand">
+        <span class="brand-mark" aria-hidden="true">BI</span>
+        <div>
+          <h1 class="brand-title">pbi-development <span class="brand-pill">127.0.0.1 · Local UI</span></h1>
+          <div class="brand-sub" id="workspaceMeta">Ładowanie środowiska...</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-amber" id="btnRunAllOffline">▶ Uruchom wszystko (offline)</button>
+        <button type="button" class="btn btn-dark" id="btnRunLocalCi">✓ Lokalne CI</button>
+        <button type="button" class="btn btn-dark" id="btnRunDailyBi">⚡ Demo daily-bi</button>
+        <button type="button" class="btn btn-ghost" id="btnRefreshAll" aria-label="Odśwież wszystkie dane">↻ Odśwież</button>
+      </div>
+    </header>
+
+    <!-- Accessible Navigation Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="Sekcje lokalnego panelu pbi">
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-dashboard" aria-selected="true" data-tab="dashboard">
+        Pulpit &amp; Raporty
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-files" aria-selected="false" data-tab="files">
+        Pliki &amp; Transformacje
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-join-db" aria-selected="false" data-tab="join-db">
+        Join &amp; SQLite
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-init" aria-selected="false" data-tab="init">
+        Nowy raport / Przepis
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-settings" aria-selected="false" data-tab="settings">
+        Ustawienia &amp; SharePoint
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main">
+
+      <!-- ==================== TAB 1: DASHBOARD ==================== -->
+      <section class="panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-btn-dashboard">
+        <div class="stats-row" id="statsRow"></div>
+
+        <div class="section-head">
+          <h2>Raporty w monorepo (<code>app/reports/</code>)</h2>
+          <span class="hint">Każdy raport ma własny katalog wejściowy w <code>data/01_raw/&lt;raport&gt;/</code> i projekt <code>.pbip</code> dla GitHub Copilot.</span>
+        </div>
+        <div class="cards-grid" id="reportsGrid"></div>
+
+        <div class="split-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>Wspólne pipeline'y &amp; Przepisy</h3>
+            </div>
+            <div id="sharedPipelinesList" class="list-stack"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Raporty profilowania HTML &amp; Logi</h3>
+            </div>
+            <div id="profilesList" class="list-stack"></div>
+            <h4 class="subhead">Ostatnie przebiegi <code>pbi flow</code></h4>
+            <div id="recentLogsList" class="list-stack"></div>
+          </div>
+        </div>
+
+        <div class="card" id="lastRunCard" hidden>
+          <div class="card-head">
+            <h3 id="lastRunTitle">Wynik ostatniej operacji</h3>
+            <button type="button" class="btn btn-sm" id="btnCloseLastRun">Ukryj</button>
+          </div>
+          <div id="lastRunBody"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: FILES & TRANSFORMS ==================== -->
+      <section class="panel" id="panel-files" role="tabpanel" aria-labelledby="tab-btn-files" hidden>
+        <div class="split-2">
+          <!-- Upload Dropzone -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Wrzuć pliki wejściowe (Drag &amp; Drop)</h3>
+              <span class="badge badge-teal">Tylko data/01_raw lub data/mappings</span>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Warstwa docelowa</span>
+                <select id="uploadTarget">
+                  <option value="raw">data/01_raw/ (surowe pliki do raportów)</option>
+                  <option value="mappings">data/mappings/ (słowniki mapowania ID)</option>
+                </select>
+              </label>
+              <label class="field" id="uploadSubdirWrap">
+                <span>Folder raportu (w <code>data/01_raw/</code>)</span>
+                <select id="uploadSubdir"></select>
+              </label>
+            </div>
+            <label class="field" id="uploadCustomSubdirWrap">
+              <span>Lub wpisz własną nazwę podfolderu (opcjonalnie)</span>
+              <input type="text" id="uploadCustomSubdir" placeholder="np. b2b-people albo inbox">
+            </label>
+
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upuść pliki Excel, CSV lub Parquet tutaj, albo kliknij, aby wybrać z dysku">
+              <div class="dropzone-icon" aria-hidden="true">⬆</div>
+              <div class="dropzone-title">Przeciągnij i upuść pliki <code>.xlsx</code>, <code>.csv</code>, <code>.parquet</code> tutaj</div>
+              <div class="dropzone-sub">albo kliknij, aby wybrać z dysku (maks. 100 MB na plik)</div>
+              <input type="file" id="fileInput" multiple accept=".xlsx,.xlsm,.xls,.csv,.tsv,.parquet,.json,.jsonl,.txt" hidden>
+            </div>
+            <div id="uploadFeedback"></div>
+          </div>
+
+          <!-- Transform Runner -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Przeróbka zewnętrznego pliku (<code>pbi transform</code>)</h3>
+              <span class="badge badge-amber">Audyt ID + kwarantanna</span>
+            </div>
+            <form id="transformForm" class="form-stack">
+              <label class="field">
+                <span>Plik wejściowy (z <code>data/</code>)</span>
+                <select id="transformInput" required></select>
+              </label>
+              <label class="field">
+                <span>Przepis (<code>app/recipes/</code>)</span>
+                <select id="transformRecipe" required></select>
+              </label>
+              <label class="field">
+                <span>Ścieżka wyjściowa (opcjonalnie — puste = domyślna w <code>data/03_curated/</code>)</span>
+                <input type="text" id="transformOutput" placeholder="np. data/03_curated/external-orders/clean.xlsx">
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="transformDryRun">
+                <span>Tryb <code>--dry-run</code> (tylko plan bez zapisywania plików)</span>
+              </label>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Uruchom transformację</button>
+              </div>
+            </form>
+            <div id="transformResult"></div>
+          </div>
+        </div>
+
+        <!-- Workspace Files Browser -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Pliki w warstwach <code>data/</code></h3>
+            <div class="pill-group" role="group" aria-label="Filtruj warstwę danych" id="fileLayerFilters">
+              <button type="button" class="pill active" data-layer="raw">01_raw</button>
+              <button type="button" class="pill" data-layer="mappings">mappings</button>
+              <button type="button" class="pill" data-layer="curated">03_curated</button>
+              <button type="button" class="pill" data-layer="staging">02_staging</button>
+              <button type="button" class="pill" data-layer="samples">samples</button>
+            </div>
+          </div>
+          <div id="filesTableWrap" class="table-wrap"></div>
+        </div>
+
+        <!-- Live File Inspector -->
+        <div class="card" id="inspectorCard" hidden>
+          <div class="card-head">
+            <h3 id="inspectorTitle">Podgląd pliku (<code>pbi inspect</code>)</h3>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btnProfileInspected">Generuj raport HTML (<code>profile</code>)</button>
+              <button type="button" class="btn btn-sm" id="btnCloseInspector">Zamknij</button>
+            </div>
+          </div>
+          <div id="inspectorMeta" class="meta-bar"></div>
+          <div id="inspectorBody"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: JOIN & SQLITE ==================== -->
+      <section class="panel" id="panel-join-db" role="tabpanel" aria-labelledby="tab-btn-join-db" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h3>Kreator łączenia 2 źródeł (<code>pbi join</code>)</h3>
+            <span class="badge badge-teal">Excel + CSV + Parquet + SQLite</span>
+          </div>
+          <form id="joinForm" class="form-stack">
+            <div class="form-grid-2">
+              <div>
+                <label class="field">
+                  <span>Lewe źródło</span>
+                  <div class="inline-field">
+                    <select id="joinLeft" required></select>
+                    <button type="button" class="btn btn-sm" id="btnInspectLeft">Kolumny</button>
+                  </div>
+                </label>
+                <div class="col-chips" id="joinLeftColsHint"></div>
+              </div>
+              <div>
+                <label class="field">
+                  <span>Prawe źródło</span>
+                  <div class="inline-field">
+                    <select id="joinRight" required></select>
+                    <button type="button" class="btn btn-sm" id="btnInspectRight">Kolumny</button>
+                  </div>
+                </label>
+                <div class="col-chips" id="joinRightColsHint"></div>
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Typ łączenia (<code>--how</code>)</span>
+                <select id="joinHow">
+                  <option value="left">left (wszystkie lewe + dopasowane prawe)</option>
+                  <option value="right">right (wszystkie prawe + dopasowane lewe)</option>
+                  <option value="inner">inner (tylko wspólne)</option>
+                  <option value="full">full (wszystkie z obu stron)</option>
+                  <option value="semi">semi (tylko lewe mające dopasowanie)</option>
+                  <option value="anti">anti (tylko lewe BEZ dopasowania)</option>
+                  <option value="cross">cross (iloczyn kartezjański)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Klucz lewy (<code>--left-on</code>)</span>
+                <input type="text" id="joinLeftOn" placeholder="np. SKU">
+              </label>
+              <label class="field">
+                <span>Klucz prawy (<code>--right-on</code>)</span>
+                <input type="text" id="joinRightOn" placeholder="np. vendor_code">
+              </label>
+            </div>
+
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Kolumny z lewej (opcjonalnie <code>kol:alias</code>)</span>
+                <input type="text" id="joinLeftCols" placeholder="np. Nr zamówienia:order_id,SKU:kod">
+              </label>
+              <label class="field">
+                <span>Kolumny z prawej (opcjonalnie <code>kol:alias</code>)</span>
+                <input type="text" id="joinRightCols" placeholder="np. canonical_sku,product_category:category">
+              </label>
+              <label class="field">
+                <span>Zapisz wynik (opcjonalnie — puste = tylko podgląd)</span>
+                <input type="text" id="joinOutput" placeholder="np. data/03_curated/merged.xlsx">
+              </label>
+            </div>
+
+            <div class="check-group">
+              <label class="check-row"><input type="checkbox" id="joinAsStrings" checked><span>Czytaj jako tekst (<code>--as-strings</code>)</span></label>
+              <label class="check-row"><input type="checkbox" id="joinNormKeys" checked><span>Normalizuj klucze (trim/lowercase)</span></label>
+              <label class="check-row"><input type="checkbox" id="joinStripAccents"><span>Ignoruj polskie znaki w kluczach</span></label>
+            </div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Wykonaj Join</button>
+            </div>
+          </form>
+          <div id="joinResult"></div>
+        </div>
+
+        <div class="split-2">
+          <!-- SQLite Tables + Export -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Lokalny SQLite (<code>warehouse.sqlite</code>)</h3>
+              <span class="badge badge-slate" id="sqliteBadge">Sprawdzanie...</span>
+            </div>
+            <div id="sqliteTablesWrap" class="table-wrap"></div>
+
+            <h4 class="subhead">Importuj plik do tabeli SQLite</h4>
+            <form id="sqliteImportForm" class="form-stack">
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Plik źródłowy</span>
+                  <select id="sqliteImportSource"></select>
+                </label>
+                <label class="field">
+                  <span>Nazwa tabeli (puste = z nazwy pliku)</span>
+                  <input type="text" id="sqliteImportTable" placeholder="np. raw_sales">
+                </label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Jeśli tabela istnieje</span>
+                  <select id="sqliteImportMode">
+                    <option value="replace">replace (nadpisz)</option>
+                    <option value="append">append (dopisz wiersze)</option>
+                    <option value="fail">fail (zgłoś błąd)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Separator CSV</span>
+                  <input type="text" id="sqliteImportSep" value=";">
+                </label>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Importuj do SQLite</button>
+              </div>
+            </form>
+
+            <h4 class="subhead">Eksport tabel SQLite dla Power BI</h4>
+            <div class="btn-row">
+              <button type="button" class="btn btn-amber" id="btnExportSingleXlsx">Eksportuj do 1 Excela (<code>pbi_model.xlsx</code>)</button>
+              <button type="button" class="btn" id="btnExportBoth">Eksportuj osobne XLSX + CSV</button>
+            </div>
+            <div id="sqliteExportResult"></div>
+          </div>
+
+          <!-- SQLite Read-Only Query Console -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Podgląd SQL (tylko odczyt <code>SELECT</code>)</h3>
+              <span class="badge badge-teal">Bez serwera DB i ODBC</span>
+            </div>
+            <form id="sqliteQueryForm" class="form-stack">
+              <label class="field">
+                <span>Zapytanie SQL (kliknij tabelę po lewej, aby wstawić zapytanie)</span>
+                <textarea id="sqliteSql" rows="5" placeholder="SELECT name, type FROM sqlite_master WHERE type IN ('table','view');"></textarea>
+              </label>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Wykonaj zapytanie</button>
+              </div>
+            </form>
+            <div id="sqliteQueryResult"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: INIT NEW REPORT / RECIPE ==================== -->
+      <section class="panel" id="panel-init" role="tabpanel" aria-labelledby="tab-btn-init" hidden>
+        <div class="card narrow-card">
+          <div class="card-head">
+            <h3>Utwórz nowy raport lub przepis (<code>pbi init</code>)</h3>
+            <span class="badge badge-amber">Monorepo + .pbip</span>
+          </div>
+          <p class="hint">Tworzy odizolowany folder w <code>app/reports/&lt;nazwa&gt;/</code> (z projektem <code>.pbip</code> dla GitHub Copilot, <code>pbix/</code> i <code>pipelines/</code>) oraz osobny katalog na surowe pliki <code>data/01_raw/&lt;nazwa&gt;/</code>.</p>
+          <form id="initForm" class="form-stack">
+            <label class="field">
+              <span>Nazwa (małe litery, cyfry, <code>-</code> lub <code>_</code>)</span>
+              <input type="text" id="initName" required pattern="[a-z0-9][a-z0-9\-_]{0,63}" placeholder="np. b2b-people lub finance-pnl">
+            </label>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Co utworzyć</span>
+                <select id="initKind">
+                  <option value="report">Nowy raport w app/reports/&lt;nazwa&gt;/</option>
+                  <option value="recipe">Nowy przepis w app/recipes/&lt;nazwa&gt;.yaml</option>
+                </select>
+              </label>
+              <label class="field" id="initSourceWrap">
+                <span>Domyślne źródło danych</span>
+                <select id="initSource">
+                  <option value="local_file">local_file (lokalne Excel/CSV — zalecane)</option>
+                  <option value="sharepoint">sharepoint (OneDrive local_sync)</option>
+                  <option value="database">database (PostgreSQL)</option>
+                </select>
+              </label>
+            </div>
+            <label class="check-row" id="initPbipWrap">
+              <input type="checkbox" id="initWithPbip" checked>
+              <span>Utwórz szkielet projektu <code>.pbip</code> (TMDL + PBIR) do pracy z GitHub Copilot</span>
+            </label>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Utwórz szkielet</button>
+            </div>
+          </form>
+          <div id="initResult"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: SETTINGS & SHAREPOINT ==================== -->
+      <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+        <div class="split-2">
+          <!-- .env Editor -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Konfiguracja środowiska (<code>.env</code>)</h3>
+              <span class="badge badge-crimson">Plik gitignored</span>
+            </div>
+            <p class="hint">Zmiany zapisują się wyłącznie lokalnie w pliku <code>.env</code> (nigdy nie trafiają do Git). Hasło w <code>DB_POSTGRES_URL</code> jest maskowane — zostaw maskę <code>••••••••</code>, aby zachować obecne hasło.</p>
+
+            <form id="settingsForm" class="form-stack">
+              <h4 class="subhead">SharePoint Online — synchronizacja lokalna (OneDrive)</h4>
+              <label class="field">
+                <span><code>SHAREPOINT_SYNC_DIR</code> (ścieżka do zsynchronizowanego folderu OneDrive/Teams)</span>
+                <input type="text" name="SHAREPOINT_SYNC_DIR" placeholder="np. C:/Users/jan/Firma/BI - Dokumenty">
+              </label>
+              <div id="spSyncStatusBox"></div>
+
+              <h4 class="subhead">SharePoint / Microsoft 365 Graph API (opcjonalnie, DPAPI)</h4>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span><code>SHAREPOINT_TENANT_ID</code></span>
+                  <input type="text" name="SHAREPOINT_TENANT_ID" placeholder="GUID dzierżawy Entra ID">
+                </label>
+                <label class="field">
+                  <span><code>SHAREPOINT_CLIENT_ID</code></span>
+                  <input type="text" name="SHAREPOINT_CLIENT_ID" placeholder="GUID aplikacji Public Client">
+                </label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span><code>SHAREPOINT_SITE_URL</code></span>
+                  <input type="text" name="SHAREPOINT_SITE_URL" placeholder="https://firma.sharepoint.com/sites/BI">
+                </label>
+                <label class="field">
+                  <span><code>SHAREPOINT_DRIVE_NAME</code></span>
+                  <input type="text" name="SHAREPOINT_DRIVE_NAME" placeholder="Documents">
+                </label>
+              </div>
+              <label class="field">
+                <span><code>SHAREPOINT_TOKEN_CACHE</code> (puste = domyślny szyfrowany plik DPAPI w <code>%LOCALAPPDATA%</code>)</span>
+                <input type="text" name="SHAREPOINT_TOKEN_CACHE" placeholder="opcjonalna ścieżka poza repo">
+              </label>
+
+              <h4 class="subhead">Bazy danych &amp; Ścieżki lokalne</h4>
+              <label class="field">
+                <span><code>DB_POSTGRES_URL</code></span>
+                <input type="text" name="DB_POSTGRES_URL" placeholder="postgresql+psycopg://user:haslo@host:5432/baza">
+              </label>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span><code>PBI_SQLITE_PATH</code></span>
+                  <input type="text" name="PBI_SQLITE_PATH">
+                </label>
+                <label class="field">
+                  <span><code>PBI_DEFAULT_OUTPUT_DIR</code></span>
+                  <input type="text" name="PBI_DEFAULT_OUTPUT_DIR">
+                </label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span><code>PBI_RAW_DIR</code></span>
+                  <input type="text" name="PBI_RAW_DIR">
+                </label>
+                <label class="field">
+                  <span><code>PBI_ENV</code></span>
+                  <select name="PBI_ENV">
+                    <option value="dev">dev</option>
+                    <option value="test">test</option>
+                    <option value="prod">prod</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Zapisz ustawienia w .env</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- SharePoint Local Sync Browser + DPAPI Auth -->
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>Logowanie Microsoft 365 (Windows DPAPI)</h3>
+                <span class="badge badge-slate" id="authBadge">Sprawdzanie...</span>
+              </div>
+              <div id="authDetails" class="meta-stack"></div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-amber" id="btnAuthLogin">Zaloguj w przeglądarce (DPAPI)</button>
+                <button type="button" class="btn" id="btnAuthLogout">Wyloguj (usuń token)</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Przeglądarka folderu SharePoint (<code>local_sync</code>)</h3>
+                <button type="button" class="btn btn-sm" id="btnReloadSp">↻ Odśwież</button>
+              </div>
+              <div class="form-grid-2" style="margin-block-end:0.65rem">
+                <div class="hint" id="spCurrentPath">Ustaw <code>SHAREPOINT_SYNC_DIR</code> po lewej i zapisz.</div>
+                <label class="field">
+                  <span>Docelowy folder raportu przy kopiowaniu</span>
+                  <select id="spCopyDest"></select>
+                </label>
+              </div>
+              <div id="spBrowserWrap" class="table-wrap"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

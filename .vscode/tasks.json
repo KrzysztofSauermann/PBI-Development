@@ -16,6 +16,17 @@
       "problemMatcher": []
     },
     {
+      "label": "pbi: launch local Web UI (http://127.0.0.1:8765)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["ui"],
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
       "label": "pbi: init new report (monorepo + .pbip)",
       "type": "shell",
       "command": "${workspaceFolder}/.venv/bin/pbi",

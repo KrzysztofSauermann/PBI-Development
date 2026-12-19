@@ -1020,8 +1020,8 @@
 
           <div class="grid-4">
             <div class="stat-card">
-              <div class="stat-num">16</div>
-              <div class="stat-label">komend CLI <code>pbi</code> (ETL, joiny, SQLite, <code>.pbip</code>, flow, SharePoint/DPAPI)</div>
+              <div class="stat-num">17</div>
+              <div class="stat-label">komend CLI <code>pbi</code> (w tym lokalny panel Web UI <code>pbi ui</code>, ETL, joiny, SQLite, <code>.pbip</code>, flow, DPAPI)</div>
             </div>
             <div class="stat-card teal">
               <div class="stat-num">15</div>
@@ -1032,7 +1032,7 @@
               <div class="stat-label">gotowych transformacji YAML i walidatorów jakości (w tym polski NIP)</div>
             </div>
             <div class="stat-card">
-              <div class="stat-num">34 / 34</div>
+              <div class="stat-num">39 / 39</div>
               <div class="stat-label">testów <code>pytest</code> + lokalne CI/CD (<code>pbi flow run local-ci</code>)</div>
             </div>
           </div>
@@ -1472,6 +1472,10 @@
                 <tr>
                   <td><code>pbi schema</code></td>
                   <td>Regeneruje <code>app/schemas/pipeline.schema.json</code> — uruchom po dodaniu nowej transformacji/konektora w <code>app/extensions/</code>, żeby odświeżyć autouzupełnianie YAML w VS Code.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi ui [--port 8765]</code></td>
+                  <td>Uruchamia <strong>100% lokalny panel Web UI</strong> (tylko <code>127.0.0.1</code> + token CSRF, zero zewnętrznych paczek): drag &amp; drop plików do <code>data/01_raw/</code> i <code>data/mappings/</code>, <code>inspect</code>, <code>transform</code>, kreator <code>join</code>, SQLite, <code>init</code> oraz ustawienia <code>.env</code> i przeglądarka SharePoint <code>local_sync</code>.</td>
                 </tr>
               </tbody>
             </table>
