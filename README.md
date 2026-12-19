@@ -127,11 +127,7 @@ Po uruchomieniu `.\app\scripts\setup.ps1` i otwarciu folderu `pbi-development` w
 
 ### 1. Instalacja i debugowanie CLI z debuggera VS Code (`.vscode/launch.json`)
 1. Otwórz panel **Run and Debug** (`Ctrl+Shift+D`).
-2. Z listy u góry wybierz konfigurację i naciśnij **`F5`**:
-   - **`pbi: install / reinstall CLI (postgres + dev)`** — instaluje/odświeża pakiet `pbi` przez `pip install -e ".[postgres,dev]"`,
-   - **`pbi: install CLI + SharePoint Graph (...)`** — doinstalowuje też obsługę `pbi auth login`,
-   - **`pbi: debug transform external file`**, **`pbi: debug run pipeline`**, **`pbi: debug join`**, **`pbi: debug flow run daily-bi`** — uruchamiają CLI pod debuggerem (możesz stawiać breakpointy w `app/src/pbi_cli/`, `app/extensions/` i `transforms.py`),
-   - **`pytest: debug current test file`** / **`pytest: debug all tests`** — debugowanie testów krok po kroku.
+2. Wybierz konfigurację z listy i naciśnij **`F5`** (zestawienie wszystkich 12 trybów debuggera i 13 zadań znajduje się w sekcji **[Tryby uruchomieniowe — pełna instrukcja](#tryby-uruchomieniowe--pełna-instrukcja)** poniżej).
 
 ### 2. Wizualny panel testów (`pytest`)
 1. Zainstaluj polecane rozszerzenia z `.vscode/extensions.json`: kliknij **Install All** w prawym dolnym rogu VS Code (albo naciśnij `Ctrl+Shift+X` → wpisz `@recommended` → kliknij ikonę chmurki *Install Workspace Recommended Extensions*).
@@ -160,6 +156,86 @@ Po uruchomieniu `pbi: flow run daily-bi` (lub `pbi flow run daily-bi`) otwórz p
   - `data/02_staging/external-orders_unmapped_clients.xlsx` — plik kwarantanny z niezmapowanym klientem (`NEW-999`),
   - `data/03_curated/shared/dim_calendar.xlsx` oraz `data/03_curated/sales-demo/fact_sales.csv`.
 
+## Tryby uruchomieniowe — pełna instrukcja
+
+W projekcie masz **3 sposoby uruchamiania**:
+- **Run and Debug (`.vscode/launch.json`, skrót `Ctrl+Shift+D` → `F5`)** — uruchamia Pythona pod debuggerem (`debugpy`): zatrzymuje się na breakpointach, pozwala podglądać zmienne/DataFrame'y krok po kroku oraz zainstalować CLI bez wpisywania komend.
+- **Tasks (`.vscode/tasks.json`, skrót `Ctrl+Shift+P` → `Tasks: Run Task`)** — szybkie uruchamianie codziennych operacji jednym kliknięciem (bez narzutu debuggera).
+- **Terminal / Harmonogram zadań Windows** — bezpośrednie komendy `pbi ...` lub skrypty `.\app\scripts\run-flow.ps1` / `run-pipeline.ps1`.
+
+### A. Wszystkie tryby w Run and Debug (`.vscode/launch.json`)
+
+| Tryb w panelu Run and Debug | Co dokładnie uruchamia | Kiedy używać |
+| :--- | :--- | :--- |
+| `pbi: install / reinstall CLI (postgres + dev)` | `python -m pip install -e ".[postgres,dev]"` | Pierwsza instalacja na świeżym komputerze lub po zmianach w `pyproject.toml` / strukturze pakietu. Instaluje core + PostgreSQL (`psycopg`, `sqlalchemy`) + `pytest` i `ruff`. |
+| `pbi: install CLI + SharePoint Graph (postgres + sharepoint + dev)` | `python -m pip install -e ".[postgres,sharepoint,dev]"` | Gdy chcesz dodatkowo korzystać z logowania kontem Microsoft 365 (`pbi auth login`, SharePoint/Teams przez Graph API + Windows DPAPI). |
+| `pbi: debug doctor` | `pbi doctor` | Diagnostyka środowiska (wersja Pythona, `.env`, `SHAREPOINT_SYNC_DIR`, załadowane pluginy, zainstalowane dodatki). |
+| `pbi: debug run pipeline (wybierz nazwę)` | `pbi run <nazwa>` (pyta o nazwę, domyślnie `sales-demo`) | Debugowanie pipeline'u raportu lub wspólnego wymiaru (np. breakpoint w `app/reports/.../transforms.py` albo `runner.py`). |
+| `pbi: debug transform external file (wybierz plik i przepis)` | `pbi transform <plik> --recipe <przepis>` (pyta o ścieżkę i przepis) | Debugowanie przeróbki zewnętrznego Excela/CSV, mapowania ID (`lookup`, `replace_when`) i kwarantanny. |
+| `pbi: debug join (CSV + Excel demo)` | `pbi join` na `sales_2026_01.csv` + `products_map.xlsx` (`--how left`, wybór kolumn) | Szybki test i podgląd działania łączenia dwóch różnych źródeł z aliasowaniem kolumn i raportem niedopasowanych kluczy. |
+| `pbi: debug flow run daily-bi` | `pbi flow run daily-bi` | Debugowanie całego 7-etapowego lokalnego przepływu BI (walidacja, kalendarz, demo, zewnętrzne zamówienia, join, eksport SQLite, profil HTML). |
+| `pbi: debug flow run local-ci` | `pbi flow run local-ci` | Debugowanie lokalnej bramki CI (`validate` → `ruff` → `pytest`). |
+| `pbi: debug db tables (warehouse.sqlite)` | `pbi db tables` | Podgląd tabel, widoków, liczby wierszy i indeksów w lokalnej bazie SQLite. |
+| `pbi: debug auth login (Microsoft 365 + DPAPI)` | `pbi auth login` | Uruchomienie i debugowanie okna logowania Microsoft 365 oraz zapisu zaszyfrowanego tokenu w Windows DPAPI. |
+| `pytest: debug current test file` | `pytest <aktualnie otwarty plik> -v` | Debugowanie tylko tego jednego pliku testowego, który masz właśnie otwarty w edytorze VS Code. |
+| `pytest: debug all tests` | `pytest -v` | Uruchomienie i debugowanie całego zestawu testów w `app/tests/`. |
+
+### B. Wszystkie zadania w `Tasks: Run Task` (`.vscode/tasks.json`)
+
+| Zadanie (`Tasks: Run Task`) | Co robi |
+| :--- | :--- |
+| `pbi: doctor` | Sprawdza stan środowiska, `.env`, pluginy i pakiety opcjonalne. |
+| `pbi: validate --all` | Waliduje składnię YAML (w tym duplikaty kluczy), zależności i hooki Pythona wszystkich pipeline'ów i przepisów bez modyfikowania danych. |
+| `pbi: run --all` | Uruchamia wszystkie pipeline'y z `app/shared/` i `app/reports/` (zadanie domyślne *Build* — `Ctrl+Shift+B`). |
+| `pbi: transform external file` | Pyta o plik wejściowy i przepis z `app/recipes/`, przerabia plik i wypisuje raport zmian ID oraz lokalizację wyjść. |
+| `pbi: db tables (warehouse.sqlite)` | Wyświetla tabelę wszystkich obiektów w lokalnym `data/02_staging/warehouse.sqlite`. |
+| `pbi: db export ALL to Excel + CSV (for Power BI)` | Eksportuje każdą tabelę/widok z SQLite jako osobne pliki `.xlsx` i `.csv` do `data/03_curated/sqlite/`. |
+| `pbi: db export ALL to single multi-sheet Excel workbook` | Eksportuje wszystkie tabele z SQLite do **jednego** pliku `data/03_curated/sqlite/pbi_model.xlsx` (każdy arkusz ma nazwaną tabelę Excela dla Power BI). |
+| `pbi: regenerate VS Code YAML schema` | Regeneruje `app/schemas/pipeline.schema.json` (uruchom po dodaniu nowego pluginu w `app/extensions/`, aby odświeżyć podpowiedzi YAML w VS Code). |
+| `pbi: flow run local-ci (validate + lint + pytest)` | Odpala lokalną bramkę jakości CI przed commitem. |
+| `pbi: flow run daily-bi (end-to-end automation)` | Odpala pełny lokalny obieg BI generujący wszystkie przykładowe dane, bazę SQLite i raport HTML. |
+| `pbi: auth login (Microsoft 365 browser + DPAPI)` | Otwiera okno logowania Microsoft 365 i zapisuje token zaszyfrowany przez Windows DPAPI. |
+| `pbi: auth status` | Pokazuje status logowania Microsoft 365 i ścieżkę pliku DPAPI (bez wyświetlania sekretów). |
+| `pytest: run test suite` | Uruchamia wszystkie testy (`pytest -v`; zadanie grupy *Test*). |
+
+### C. Tryby i flagi wykonawcze CLI (terminal / YAML / Harmonogram zadań)
+
+#### 1. Flagi uruchamiania (`pbi run`, `pbi transform`, `pbi flow`)
+| Flaga / tryb | Znaczenie |
+| :--- | :--- |
+| `--dry-run` | Pokazuje plan wykonania (jakie kroki/datasety i pliki wyjściowe powstaną) **bez czytania ani zapisywania danych**. |
+| `--json` | Zwraca czysty, ustrukturyzowany raport JSON (z `changes_sample`, `unmatched_keys_sample`, ścieżkami wyjść i błędami) — idealny dla agentów AI i skryptów. |
+| `--param klucz=wartosc` (`-p`) | Nadpisuje parametry szablonów `{{klucz}}` w YAML bez edycji pliku (np. `--param end_date=2028-12-31`). |
+| `--dataset nazwa` (`-d`) | W `pbi run`: uruchamia tylko wskazany dataset plus jego wymagane zależności (`depends_on`). |
+| `--fail-fast` | W `pbi run`: zatrzymuje pipeline natychmiast na pierwszym błędzie zamiast kontynuować pozostałe niezależne datasety. |
+| `--only id1,id2` | W `pbi flow run`: uruchamia wyłącznie wskazane kroki przepływu. |
+| `--from-step id` | W `pbi flow run`: wznawia przerwany przepływ od konkretnego kroku (pomija wcześniejsze). |
+| `pbi flow watch <folder>` | Tryb ciągłego nasłuchu folderu (np. zsynchronizowanego z OneDrive) — automatycznie odpala `--recipe` lub `--flow` po pojawieniu się nowego/zmienionego pliku. Dodanie `--once` wykonuje pojedynczy skan i kończy działanie (pod Harmonogram zadań), a `--process-existing` przetwarza też pliki już obecne w folderze. |
+
+#### 2. Tryby logowania SharePoint i Microsoft Teams (`--auth` / `auth:`)
+| Tryb | Jak działa | Kiedy wybrać |
+| :--- | :--- | :--- |
+| `local_sync` *(domyślny)* | Czyta pliki z folderu zsynchronizowanego lokalnie przez OneDrive (`SHAREPOINT_SYNC_DIR`). | Gdy nie masz rejestracji aplikacji w Entra ID lub chcesz działać od razu bez zgody IT (działa też dla plików z kanałów Teams po kliknięciu *Synchronizuj*). |
+| `interactive` | Otwiera okno logowania Microsoft w przeglądarce (`pbi auth login`), szyfruje token w **Windows DPAPI** i później odświeża go cicho w tle. | Gdy masz dostęp do chmurowych plików SharePoint/Teams przypisanych do Twojego konta firmowego i skonfigurowane `SHAREPOINT_TENANT_ID` + `SHAREPOINT_CLIENT_ID`. |
+| `device_code` | Logowanie delegowane kodem na `microsoft.com/devicelogin` (również zapis w Windows DPAPI). | Gdy przeglądarka lub lokalny port `http://localhost` są zablokowane. |
+| `client_credentials` | Logowanie aplikacyjne bez okna przeglądarki (`SHAREPOINT_CLIENT_SECRET` + `Sites.Selected`). | Tylko dla dedykowanych kont serwisowych / serwerów bez interakcji użytkownika. |
+
+#### 3. Tryby łączenia (`pbi join` / `op: join` — `--how` / `how:`)
+| Tryb (`how`) | Wynik |
+| :--- | :--- |
+| `left` *(domyślny)* | Wszystkie wiersze z lewego źródła + dopasowane kolumny z prawego (`null` tam, gdzie brak dopasowania). |
+| `right` | Wszystkie wiersze z prawego źródła + dopasowane z lewego (wspólny klucz jest automatycznie uzupełniany z prawej). |
+| `inner` | Tylko wiersze obecne w **obu** źródłach jednocześnie. |
+| `full` *(alias `outer`)* | Wszystkie wiersze z obu źródeł (dopasowane i niedopasowane z obu stron). |
+| `semi` | Filtruje lewe źródło do wierszy, które **mają** dopasowanie w prawym (lista dozwolonych / *include filter*, bez doklejania kolumn). |
+| `anti` | Filtruje lewe źródło do wierszy, które **nie mają** dopasowania w prawym (lista wykluczeń / *exclude filter* lub szukanie braków). |
+| `cross` | Iloczyn kartezjański (każdy wiersz lewy z każdym prawym — bez klucza `--on`). |
+
+#### 4. Tryby zapisu SQLite i obsługi mapowań (`lookup`)
+- **SQLite `--if-exists` / `if_exists:`:** `replace` (nadpisuje tabelę transakcyjnie, nie ruszając pozostałych tabel w pliku), `append` (dopisuje nowe wiersze, np. kolejny miesiąc), `fail` (zatrzymuje błędem, jeśli tabela już istnieje).
+- **Brak dopasowania w `lookup` (`on_missing:`):** `keep` (zostawia oryginalną wartość kolumny), `null` (wpisuje puste `null`), `default` (wpisuje `default_value`), `error` (przerywa błędem po ewentualnym zapisaniu `unmapped_output`).
+- **Duplikaty kluczy w słowniku `lookup` (`on_duplicate:`):** `error` *(domyślny — chroni przed przypadkowym rozmnożeniem wierszy!)*, `first` (bierze pierwszy wpis), `last` (bierze ostatni wpis).
+
 ## Automatyzacja na Windows (Harmonogram zadań / Task Scheduler)
 
 Zamiast CI/CD w chmurze użyj wrapperów `app\scripts\run-pipeline.ps1` lub `app\scripts\run-flow.ps1`, które uruchamiają `.venv\Scripts\pbi.exe`, wymuszają UTF-8 i zapisują log do `logs\`:
@@ -184,17 +260,17 @@ W **Harmonogramie zadań Windows** (*Task Scheduler*) utwórz zadanie z akcją:
 | `pbi list [pipelines\|recipes\|connectors\|transforms\|validators\|writers]` | Wyświetla wykryte pipeline'y, przepisy lub zarejestrowane komponenty. |
 | `pbi inspect <plik>` | Szybki podgląd CSV/XLSX/Parquet/SQLite (arkusze, tabele Excela/SQLite, typy, nulle, próbka). |
 | `pbi profile <plik>` | Generuje offline'owy raport jakości danych HTML (otwierany w przeglądarce / VS Code). |
-| `pbi init <nazwa> [--type report\|recipe] [--source local_file\|sharepoint\|database]` | Tworzy szkielet raportu w `reports/<nazwa>/` lub przepisu w `recipes/<nazwa>.yaml`. |
-| `pbi transform <plik> --recipe <przepis> [--output <plik>]` | Przerabia wskazany zewnętrzny plik Excel/CSV (mapowanie ID, reguły, kwarantanna) i pokazuje audyt zmian. |
+| `pbi init <nazwa> [--type report\|recipe] [--source local_file\|sharepoint\|database]` | Tworzy szkielet raportu w `app/reports/<nazwa>/` lub przepisu w `app/recipes/<nazwa>.yaml`. |
+| `pbi transform <plik> --recipe <przepis> [--output <plik>] [--json]` | Przerabia wskazany zewnętrzny plik Excel/CSV (mapowanie ID, reguły, kwarantanna) i pokazuje raport zmian. |
 | `pbi join <lewy> <prawy> --how left\|right\|inner\|full ...` | Łączy dwa źródła (Excel, CSV, Parquet, SQLite), wybiera wskazane kolumny i zapisuje do XLSX/CSV/Parquet/SQLite. |
 | `pbi db import\|export\|query\|tables\|drop` | Import plików do lokalnego SQLite, zapytania/widoki SQL i eksport tabel do XLSX/CSV (lub jednego skoroszytu) dla Power BI. |
-| `pbi flow list\|init\|run\|watch` | Lokalny odpowiednik CI/CD (`flows/*.yaml`) oraz watcher folderów dla automatycznego uruchamiania przepisów/flow. |
+| `pbi flow list\|init\|run\|watch` | Lokalny odpowiednik CI/CD (`app/flows/*.yaml`) oraz watcher folderów dla automatycznego uruchamiania przepisów/flow. |
 | `pbi auth login\|status\|logout` | Okno logowania Microsoft 365 z szyfrowaniem tokenu przez Windows DPAPI (do plików SharePoint i Teams). |
 | `pbi sharepoint list\|download\|sites\|shared` | Przeglądanie/pobieranie plików z SharePoint i Teams (`local_sync` lub `interactive` z cache DPAPI). |
 | `pbi diff <przed> <po> [--key kol1,kol2]` | Porównuje dwa pliki (kolumny, wiersze, konkretne zmiany wartości po kluczu). |
-| `pbi schema` | Regeneruje `schemas/pipeline.schema.json` dla autouzupełniania YAML w VS Code. |
+| `pbi schema` | Regeneruje `app/schemas/pipeline.schema.json` dla autouzupełniania YAML w VS Code. |
 | `pbi validate <cel> \| --all` | Waliduje pipeline'y i przepisy YAML (wykrywa też duplikaty kluczy), zależności i hooki. |
-| `pbi run <cel> \| --all [--dataset X] [--param k=v] [--dry-run]` | Uruchamia ETL, waliduje jakość danych i zapisuje wyjścia atomowo. |
+| `pbi run <cel> \| --all [--dataset X] [--param k=v] [--dry-run] [--json]` | Uruchamia ETL, waliduje jakość danych i zapisuje wyjścia atomowo. |
 
 ## Git i pliki `.pbix`
 
