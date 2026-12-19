@@ -2,7 +2,7 @@
 
 Środowisko i rozszerzalne narzędzie CLI (`pbi`) do powtarzalnego przygotowywania danych wejściowych dla raportów **Power BI** (Excel, CSV, SharePoint Online przez OneDrive `local_sync`, PostgreSQL) wraz ze skillami i regułami dla agenta Antigravity.
 
-**Docelowy stos:** Windows (PowerShell, bez CI/CD) · PostgreSQL · SharePoint `local_sync` · `.pbix` w Git · wyjścia `xlsx`/`csv` · Polars.
+**Docelowy stos:** Windows (PowerShell, lokalne CI/CD `pbi flow`) · lokalne pliki Excel/CSV/SQLite (+ opcjonalnie PostgreSQL i SharePoint `local_sync`/DPAPI) · **`.pbip` (TMDL + PBIR) dla agentów → eksport/publikacja z Power BI Desktop (`.pbix`/Service)** · Polars.
 
 ## Struktura projektu (`app/` vs `data/`)
 
@@ -14,7 +14,7 @@ pbi-development/
 │   ├── src/pbi_cli/                 # Kod źródłowy narzędzia CLI `pbi`
 │   ├── extensions/                  # Automatycznie ładowane pluginy projektu (bez edycji rdzenia CLI)
 │   ├── recipes/                     # Przepisy przeróbki zewnętrznych plików (`pbi transform`)
-│   ├── reports/<nazwa-raportu>/     # Oddzielny katalog dla każdego raportu (pbix/, pipelines/, README.md)
+│   ├── reports/<nazwa-raportu>/     # Oddzielny katalog dla każdego raportu (pbip/ TMDL+PBIR, pbix/ eksport, pipelines/, README.md)
 │   ├── shared/pipelines/            # Wspólne wymiary (np. dim_calendar.yaml)
 │   ├── flows/                       # Lokalny odpowiednik CI/CD (`pbi flow run local-ci`, `daily-bi`)
 │   ├── automations/power-automate/  # Opis i eksporty przepływów Power Automate
@@ -167,6 +167,7 @@ W projekcie masz **3 sposoby uruchamiania**:
 
 | Tryb w panelu Run and Debug | Co dokładnie uruchamia | Kiedy używać |
 | :--- | :--- | :--- |
+| **`pbi: run ALL local pipelines (domyślny — offline)`** | `pbi run --all --skip-missing` | **Domyślny tryb pierwszy od góry (`F5`):** uruchamia lokalnie wszystkie gotowe pipeline'y bez zewnętrznych baz/SharePointa i bezpiecznie pomija raporty, do których jeszcze nie wrzucono plików w `data/01_raw/`. |
 | `pbi: install / reinstall CLI (postgres + dev)` | `python -m pip install -e ".[postgres,dev]"` | Pierwsza instalacja na świeżym komputerze lub po zmianach w `pyproject.toml` / strukturze pakietu. Instaluje core + PostgreSQL (`psycopg`, `sqlalchemy`) + `pytest` i `ruff`. |
 | `pbi: install CLI + SharePoint Graph (postgres + sharepoint + dev)` | `python -m pip install -e ".[postgres,sharepoint,dev]"` | Gdy chcesz dodatkowo korzystać z logowania kontem Microsoft 365 (`pbi auth login`, SharePoint/Teams przez Graph API + Windows DPAPI). |
 | `pbi: debug doctor` | `pbi doctor` | Diagnostyka środowiska (wersja Pythona, `.env`, `SHAREPOINT_SYNC_DIR`, załadowane pluginy, zainstalowane dodatki). |
@@ -184,9 +185,11 @@ W projekcie masz **3 sposoby uruchamiania**:
 
 | Zadanie (`Tasks: Run Task`) | Co robi |
 | :--- | :--- |
+| **`pbi: run --all (domyślny — lokalnie, pomija brakujące pliki)`** | **Zadanie domyślne (`Ctrl+Shift+B`):** uruchamia wszystkie gotowe pipeline'y lokalnie i pomija raporty bez wrzuconych plików w `data/01_raw/`. |
+| `pbi: init new report (monorepo + .pbip)` | Pyta o nazwę raportu (np. `b2b-people`) i tworzy cały katalog w `app/reports/<nazwa>/` (z projektem `.pbip`, `pbix/`, `pipelines/` i folderem `data/01_raw/<nazwa>/`). |
 | `pbi: doctor` | Sprawdza stan środowiska, `.env`, pluginy i pakiety opcjonalne. |
-| `pbi: validate --all` | Waliduje składnię YAML (w tym duplikaty kluczy), zależności i hooki Pythona wszystkich pipeline'ów i przepisów bez modyfikowania danych. |
-| `pbi: run --all` | Uruchamia wszystkie pipeline'y z `app/shared/` i `app/reports/` (zadanie domyślne *Build* — `Ctrl+Shift+B`). |
+| `pbi: validate --all` | Waliduje składnię YAML (w tym duplikaty kluczy), zależności, hooki Pythona i projekty `.pbip` (TMDL+PBIR) bez modyfikowania danych. |
+| `pbi: run --all (tryb ścisły — błąd przy braku pliku)` | Uruchamia wszystkie pipeline'y i zwraca błąd, jeśli któremukolwiek brakuje pliku wejściowego. |
 | `pbi: transform external file` | Pyta o plik wejściowy i przepis z `app/recipes/`, przerabia plik i wypisuje raport zmian ID oraz lokalizację wyjść. |
 | `pbi: db tables (warehouse.sqlite)` | Wyświetla tabelę wszystkich obiektów w lokalnym `data/02_staging/warehouse.sqlite`. |
 | `pbi: db export ALL to Excel + CSV (for Power BI)` | Eksportuje każdą tabelę/widok z SQLite jako osobne pliki `.xlsx` i `.csv` do `data/03_curated/sqlite/`. |
@@ -203,6 +206,7 @@ W projekcie masz **3 sposoby uruchamiania**:
 #### 1. Flagi uruchamiania (`pbi run`, `pbi transform`, `pbi flow`)
 | Flaga / tryb | Znaczenie |
 | :--- | :--- |
+| `--skip-missing` | W `pbi run`: bezpiecznie pomija datasety/raporty, dla których użytkownik jeszcze nie wrzucił lokalnych plików wejściowych (zamiast przerywać cały przebieg błędem). |
 | `--dry-run` | Pokazuje plan wykonania (jakie kroki/datasety i pliki wyjściowe powstaną) **bez czytania ani zapisywania danych**. |
 | `--json` | Zwraca czysty, ustrukturyzowany raport JSON (z `changes_sample`, `unmatched_keys_sample`, ścieżkami wyjść i błędami) — idealny dla agentów AI i skryptów. |
 | `--param klucz=wartosc` (`-p`) | Nadpisuje parametry szablonów `{{klucz}}` w YAML bez edycji pliku (np. `--param end_date=2028-12-31`). |
@@ -260,7 +264,8 @@ W **Harmonogramie zadań Windows** (*Task Scheduler*) utwórz zadanie z akcją:
 | `pbi list [pipelines\|recipes\|connectors\|transforms\|validators\|writers]` | Wyświetla wykryte pipeline'y, przepisy lub zarejestrowane komponenty. |
 | `pbi inspect <plik>` | Szybki podgląd CSV/XLSX/Parquet/SQLite (arkusze, tabele Excela/SQLite, typy, nulle, próbka). |
 | `pbi profile <plik>` | Generuje offline'owy raport jakości danych HTML (otwierany w przeglądarce / VS Code). |
-| `pbi init <nazwa> [--type report\|recipe] [--source local_file\|sharepoint\|database]` | Tworzy szkielet raportu w `app/reports/<nazwa>/` lub przepisu w `app/recipes/<nazwa>.yaml`. |
+| `pbi init <nazwa> [--type report\|recipe] [--source local_file\|sharepoint\|database] [--pbip\|--no-pbip]` | Tworzy szkielet raportu w `app/reports/<nazwa>/` (z `.pbip` TMDL+PBIR, `pbix/`, `pipelines/`, `data/01_raw/<nazwa>/`) lub przepisu w `app/recipes/<nazwa>.yaml`. |
+| `pbi pbip init\|inspect\|validate\|set-param\|add-table` | Obsługa projektów `.pbip` (TMDL + PBIR): podgląd tabel/miar/stron, walidacja wcięć TAB i JSON, zmiana `pDataRoot`, generowanie tabeli TMDL z pliku XLSX/CSV. |
 | `pbi transform <plik> --recipe <przepis> [--output <plik>] [--json]` | Przerabia wskazany zewnętrzny plik Excel/CSV (mapowanie ID, reguły, kwarantanna) i pokazuje raport zmian. |
 | `pbi join <lewy> <prawy> --how left\|right\|inner\|full ...` | Łączy dwa źródła (Excel, CSV, Parquet, SQLite), wybiera wskazane kolumny i zapisuje do XLSX/CSV/Parquet/SQLite. |
 | `pbi db import\|export\|query\|tables\|drop` | Import plików do lokalnego SQLite, zapytania/widoki SQL i eksport tabel do XLSX/CSV (lub jednego skoroszytu) dla Power BI. |

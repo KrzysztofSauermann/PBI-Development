@@ -42,12 +42,22 @@ description: >-
 - **Query folding (PostgreSQL)**: When reading PostgreSQL views directly (`PostgreSQL.Database(pPgServer, pPgDatabase)`), keep folding-compatible steps (filter, select, rename, group, join) *before* any non-folding step (custom M function, `Table.Buffer`, index column).
 - **Push brittle prep to `pbi` CLI**: Unmerging Excel cells, normalizing messy Polish numbers, and stitching heterogeneous exports belong in `pbi` pipelines rather than fragile M steps.
 
-## 4. `.pbix` Git Workflow (and Optional Future PBIP)
+## 4. Agent-Driven `.pbip` (TMDL + PBIR) Workflow & Final Publish
 
-- Store each report's `.pbix` under `reports/<name>/pbix/<name>.pbix`. `.gitattributes` marks `*.pbix` as `binary` so Git never corrupts or attempts text merges.
-- Because `.pbix` cannot be merged line-by-line, only **one person** should edit a given `.pbix` at a time. Run `git pull` before opening a report and write clear commit messages summarizing changes (model, measures, visuals).
-- Keep `data/` outputs out of Git (`.gitignore`); only version `.pbix`, YAML pipelines, SQL, `transforms.py`, and synthetic `samples/`.
-- If the team later adopts **Power BI Project (`.pbip` + TMDL/PBIR)** for granular diffs, `**/.pbi/localSettings.json` and `**/.pbi/cache.abf` are already gitignored.
+This monorepo uses **Power BI Project (`.pbip` — TMDL + PBIR)** for active development so agents can safely build and modify semantic models and reports, while Power BI Desktop handles final refresh & publishing:
+1. **Scaffold a new report**: `pbi init <name>` creates `app/reports/<name>/pbip/` (TMDL + PBIR), `pbix/` (for exported `.pbix`), `pipelines/`, and `data/01_raw/<name>/`.
+   - If the team saves one blank corporate baseline `.pbip` from their exact Power BI Desktop version into `app/templates/pbip-base/`, `pbi init` clones it automatically.
+2. **Prepare data & wire tables into TMDL**:
+   - Run `pbi run <name>` to produce `data/03_curated/<name>/*.xlsx|*.csv`.
+   - Run `pbi pbip add-table <name> data/03_curated/<name>/<table>.xlsx` to generate a valid `definition/tables/<table>.tmdl` (columns, data types, `pDataRoot` M partition, `ref table` in `model.tmdl`).
+   - Adjust `pDataRoot` for any workstation via `pbi pbip set-param <name> pDataRoot "<path>"`.
+3. **Edit TMDL & PBIR safely**:
+   - **TMDL requires TAB (`\t`) indentation** — never use leading spaces. Keep existing `lineageTag` GUIDs stable so visuals stay bound.
+   - Edit DAX measures in `definition/tables/_Measures.tmdl`, relationships in `definition/relationships.tmdl`, and PBIR pages/visuals/filters in `<name>.Report/definition/pages/`.
+   - Inspect structure anytime via `pbi pbip inspect <name>` and always validate via `pbi pbip validate <name>` (also run automatically by `pbi validate --all` and `pbi flow run local-ci`).
+4. **Final publish / `.pbix` export (Power BI Desktop on Windows)**:
+   - Open `app/reports/<name>/pbip/<name>.pbip` → click **Refresh** → click **Publish** (to Power BI Service) or **File → Save As → `.pbix`** into `app/reports/<name>/pbix/`.
+   - Keep `**/.pbi/localSettings.json` and `**/.pbi/cache.abf` gitignored (already configured).
 
 ## 5. Swapping Data Sources & Filters Without Rebuilding Reports
 

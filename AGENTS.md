@@ -13,7 +13,7 @@ Respond in the user's language (Polish by default if the prompt is in Polish). K
 - **OS & execution:** Windows (PowerShell + Windows Task Scheduler via `app/scripts/run-flow.ps1` / `run-pipeline.ps1`); local CI/CD via `pbi flow` (no cloud CI/CD).
 - **Database:** Remote PostgreSQL (`DB_POSTGRES_URL`, extra `.[postgres]`) + local single-file SQLite (`PBI_SQLITE_PATH=data/02_staging/warehouse.sqlite`, zero DB server/ODBC install).
 - **SharePoint & Teams:** Local OneDrive synced folder (`auth: local_sync`, `SHAREPOINT_SYNC_DIR`) OR interactive Microsoft 365 login (`pbi auth login`, token cached encrypted via **Windows DPAPI** outside the repo).
-- **Power BI format:** `.pbix` files tracked in Git as binary artifacts (see `.gitattributes`) inside `app/reports/<name>/pbix/`.
+- **Power BI format:** Active reports live as **Power BI Projects (`.pbip` — TMDL + PBIR)** under `app/reports/<name>/pbip/` so AI agents can build and modify measures, relationships, tables, filters, and report pages in Git-friendly text/JSON. Final deliverables are opened in Power BI Desktop (Windows) → **Refresh** → **Publish** (or *Save As → `.pbix`* into `app/reports/<name>/pbix/`).
 - **Curated output formats:** `xlsx` (named Excel Table) and `csv` (`separator: ";"`, `encoding: utf-8-sig`) are the defaults. `sqlite` and `parquet` are also built in.
 - **Data engine:** Polars.
 
@@ -25,7 +25,8 @@ Keep application logic strictly separated from data files:
   - `app/src/pbi_cli/` — Extensible Python CLI package (`pbi`).
   - `app/extensions/` — Drop-in project plugins auto-loaded by `pbi` (no need to edit core).
   - `app/recipes/` — Reusable file-to-file transformation recipes (`pbi transform`).
-  - `app/reports/<name>/` — Report definitions (`pbix/`, `pipelines/`, `README.md`).
+  - `app/reports/<name>/` — Report definitions (`pbip/` TMDL+PBIR for agents, `pbix/` for final exported `.pbix`, `pipelines/`, `README.md`).
+  - `app/templates/pbip-base/` — Optional blank `.pbip` saved from corporate Power BI Desktop; auto-cloned by `pbi init` when present.
   - `app/shared/pipelines/` — Shared dimensions (e.g. `dim_calendar.yaml`).
   - `app/flows/` — Local CI/CD workflows (`local-ci.yaml`, `daily-bi.yaml`).
   - `app/automations/` — Power Automate flow blueprints and exports.
@@ -57,7 +58,7 @@ Keep application logic strictly separated from data files:
 3. **Informative CLI output**: When extending or building CLI commands/transforms, always emit concrete, actionable messages for humans and agents (e.g. exact ID changes `X → Y`, unmatched keys, exact drop folder when an input file is missing, and exact full paths of generated output files). Use `--json` on `pbi run` / `pbi transform` when parsing CLI results programmatically.
 4. **Reproducible inputs only**: Never hand-edit outputs in `data/03_curated/`. Generate every dataset via YAML pipelines/recipes (`pbi run`, `pbi transform`, `pbi db`, `pbi flow`).
 5. **XLSX / CSV defaults for Power BI**: Use `xlsx` (named Excel Table) for dimensions and small/medium facts, `csv` (`;`, `utf-8-sig`) for larger facts. Remind Windows users to close open `.xlsx` files in Excel before overwriting.
-6. **`.pbix` Git discipline**: Because `.pbix` is binary, coordinate so only one person edits a given `.pbix` at a time and never force-merge binaries.
+6. **PBIP/TMDL & `.pbix` discipline**: Always use **TAB** indentation in `.tmdl` files, keep `lineageTag` values stable, run `pbi pbip validate <report>` after modifying TMDL/PBIR, and keep binary `.pbix` exports single-editor when stored in `pbix/`.
 7. **Security & privacy**:
    - Never commit `.env`, passwords, connection strings, `*.dpapi` / token caches, `logs/`, or real company/PII data dumps.
    - Always pass credentials via `.env` (`${VAR}` / `connection_env: DB_POSTGRES_URL`) and document keys in `.env.example`.

@@ -2,6 +2,19 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "pbi: run ALL local pipelines (domyślny — offline)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pbi_cli.main",
+      "args": ["run", "--all", "--skip-missing"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    {
       "name": "pbi: install / reinstall CLI (postgres + dev)",
       "type": "debugpy",
       "request": "launch",

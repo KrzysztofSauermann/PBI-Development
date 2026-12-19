@@ -20,9 +20,10 @@ description: >-
 | `pbi list [pipelines\|recipes\|connectors\|transforms\|validators\|writers]` | List discovered YAML pipelines, standalone recipes, or registered components. |
 | `pbi inspect <file>` | Quick terminal preview of CSV, XLSX/XLSM (sheets & Excel Tables), Parquet, JSON, or SQLite (tables & row counts). |
 | `pbi profile <file>` | Generate a self-contained offline HTML data quality & profiling report (supports single files or all tables in `.sqlite`). |
-| `pbi init <name> [--type report\|recipe] [--source local_file\|sharepoint\|database]` | Scaffold `app/reports/<name>/` (with `pbix/`) or `app/recipes/<name>.yaml`. |
-| `pbi validate <target> \| --all` | Validate YAML schema, duplicate keys, dependencies, SQL files, and Python hooks (covers pipelines and `app/recipes/`). |
-| `pbi run <target> \| --all [--dataset X] [--param k=v] [--dry-run] [--json]` | Execute multi-dataset report/shared pipelines, print generated file locations & audit, and write `_manifest.json`. |
+| `pbi init <name> [--type report\|recipe] [--source local_file\|sharepoint\|database] [--pbip\|--no-pbip]` | Scaffold `app/reports/<name>/` (with `.pbip` TMDL+PBIR, `pbix/`, `pipelines/`, and `data/01_raw/<name>/`) or `app/recipes/<name>.yaml`. |
+| `pbi pbip init\|inspect\|validate\|set-param\|add-table` | Manage `.pbip` (TMDL + PBIR) Power BI Projects: inspect tables/measures/pages, validate TMDL tabs & JSON, update `pDataRoot`, or generate TMDL table + M partition from a curated XLSX/CSV. |
+| `pbi validate <target> \| --all` | Validate YAML schema, duplicate keys, dependencies, SQL files, Python hooks, and all `.pbip` projects. |
+| `pbi run <target> \| --all [--dataset X] [--param k=v] [--skip-missing] [--dry-run] [--json]` | Execute pipelines locally (pass `--skip-missing` to skip reports without dropped raw files yet), print generated paths & audit, write `_manifest.json`. |
 | `pbi transform <file_or_glob> --recipe <name> [--output <path>] [--param k=v] [--json]` | Preprocess an external Excel/CSV file through `app/recipes/*.yaml` and print concrete ID changes, unmatched keys, quarantine path, and output locations. |
 | `pbi join <left> <right> --how left\|right\|inner\|full\|semi\|anti\|cross ...` | Ad-hoc join of two sources (Excel, CSV, Parquet, SQLite) with column selection (`col:alias`) and output to XLSX/CSV/Parquet/SQLite. |
 | `pbi diff <before> <after> [--key col1,col2]` | Compare schema, row delta, and key-level value changes (`Before → After`) between two files. |

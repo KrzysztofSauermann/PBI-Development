@@ -2,6 +2,30 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "pbi: run --all (domyślny — lokalnie, pomija brakujące pliki)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["run", "--all", "--skip-missing"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: init new report (monorepo + .pbip)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["init", "${input:newReportName}"],
+      "problemMatcher": []
+    },
+    {
       "label": "pbi: doctor",
       "type": "shell",
       "command": "${workspaceFolder}/.venv/bin/pbi",
@@ -22,14 +46,13 @@
       "problemMatcher": []
     },
     {
-      "label": "pbi: run --all",
+      "label": "pbi: run --all (tryb ścisły — błąd przy braku pliku)",
       "type": "shell",
       "command": "${workspaceFolder}/.venv/bin/pbi",
       "windows": {
         "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
       },
       "args": ["run", "--all"],
-      "group": "build",
       "problemMatcher": []
     },
     {
@@ -154,6 +177,12 @@
     }
   ],
   "inputs": [
+    {
+      "id": "newReportName",
+      "type": "promptString",
+      "description": "Nazwa nowego raportu (np. b2b-people lub finance-pnl)",
+      "default": "b2b-people"
+    },
     {
       "id": "inputFile",
       "type": "promptString",
