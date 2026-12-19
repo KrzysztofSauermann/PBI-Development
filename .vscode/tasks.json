@@ -196,6 +196,26 @@
       "problemMatcher": []
     },
     {
+      "label": "pbi: log dump (zrzut diagnostyczny bez sekretów)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["log", "dump"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: e2e probe (opcjonalna diagnostyka Power BI Desktop E2E)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["e2e", "probe"],
+      "problemMatcher": []
+    },
+    {
       "label": "pytest: run test suite",
       "type": "shell",
       "command": "${workspaceFolder}/.venv/bin/pytest",

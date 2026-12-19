@@ -14,6 +14,7 @@ from pbi_cli.commands.auth_cmd import auth_app
 from pbi_cli.commands.db_cmd import db_app
 from pbi_cli.commands.diff_cmd import diff_files
 from pbi_cli.commands.doctor import doctor
+from pbi_cli.commands.e2e_cmd import e2e_app
 from pbi_cli.commands.flow_cmd import flow_app
 from pbi_cli.commands.init_report import init_report
 from pbi_cli.commands.inspect_cmd import inspect_file
@@ -32,7 +33,7 @@ from pbi_cli.config import find_project_root
 from pbi_cli.registry import discover_plugins
 
 _SKIP_SELF_LOG_TOOLS = frozenset(
-    {"pbi.log.tail", "pbi.log.stats", "pbi.log.clear", "pbi.pbip.hook"}
+    {"pbi.log.tail", "pbi.log.stats", "pbi.log.clear", "pbi.log.dump", "pbi.pbip.hook"}
 )
 
 
@@ -132,6 +133,7 @@ def create_app() -> typer.Typer:
     app.command("ui")(launch_ui)
     app.add_typer(auth_app, name="auth")
     app.add_typer(db_app, name="db")
+    app.add_typer(e2e_app, name="e2e")
     app.add_typer(flow_app, name="flow")
     app.add_typer(log_app, name="log")
     app.add_typer(pbip_app, name="pbip")

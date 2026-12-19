@@ -205,6 +205,7 @@
             ${r.has_pipeline ? `<button type="button" class="btn btn-primary btn-sm" data-run-report="${esc(r.name)}">▶ Uruchom pipeline</button>` : ''}
             <button type="button" class="btn btn-sm" data-upload-for="${esc(r.name)}">⬆ Wrzuć plik</button>
             ${r.pbip ? `<button type="button" class="btn btn-sm" data-pbip-diff="${esc(r.name)}">🔍 Audyt zmian .pbip</button>` : ''}
+            <button type="button" class="btn btn-sm" data-e2e-checklist="${esc(r.name)}">📋 Checklista</button>
           </div>
         </article>
       `;
@@ -222,6 +223,29 @@
           showLastRun(`Wynik pipeline: ${name}`, out.results.map(renderPipelineResult).join(''));
           toast(`Pipeline '${name}': ${out.status}`, out.status === 'ok' ? 'ok' : 'err');
           await refreshAll();
+        } catch (err) {
+          toast(err.message, 'err');
+        } finally {
+          setBusy(btn, false);
+        }
+      });
+    });
+
+    grid.querySelectorAll('[data-e2e-checklist]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const report = btn.dataset.e2eChecklist;
+        setBusy(btn, true, 'Generuję...');
+        try {
+          const chk = await api(`/api/e2e/checklist?report=${encodeURIComponent(report)}`);
+          const pagesHtml = (chk.pages || []).length
+            ? `<div class="meta-bar">${chk.pages.map((p) => `<span class="badge ${p.changed_since_head ? 'badge-amber' : 'badge-slate'}">${esc(p.name)} (${p.visuals_count} wiz.)${p.changed_since_head ? ' · zmieniona' : ''}</span>`).join('')}</div>`
+            : '<p class="hint">Brak zdefiniowanych stron PBIR.</p>';
+          const stepsHtml = `<ol style="margin:0.5rem 0 0 1.2rem;line-height:1.6">${(chk.steps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`;
+          showLastRun(
+            `Ręczna checklista wizualna: ${report}`,
+            `${pagesHtml}${stepsHtml}<p class="hint" style="margin-block-start:0.65rem">Opcjonalne testy automatyczne na Windows: <code>pbi e2e probe</code> · <code>pbi e2e dax ${esc(report)}</code> · <code>pbi e2e ui ${esc(report)}</code></p>`,
+          );
+          toast(`Wygenerowano checklistę dla '${report}'`);
         } catch (err) {
           toast(err.message, 'err');
         } finally {
@@ -274,6 +298,29 @@
       });
     });
 
+    grid.querySelectorAll('[data-e2e-checklist]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const report = btn.dataset.e2eChecklist;
+        setBusy(btn, true, 'Generuję...');
+        try {
+          const chk = await api(`/api/e2e/checklist?report=${encodeURIComponent(report)}`);
+          const pagesHtml = (chk.pages || []).length
+            ? `<div class="meta-bar">${chk.pages.map((p) => `<span class="badge ${p.changed_since_head ? 'badge-amber' : 'badge-slate'}">${esc(p.name)} (${p.visuals_count} wiz.)${p.changed_since_head ? ' · zmieniona' : ''}</span>`).join('')}</div>`
+            : '<p class="hint">Brak zdefiniowanych stron PBIR.</p>';
+          const stepsHtml = `<ol style="margin:0.5rem 0 0 1.2rem;line-height:1.6">${(chk.steps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`;
+          showLastRun(
+            `Ręczna checklista wizualna: ${report}`,
+            `${pagesHtml}${stepsHtml}<p class="hint" style="margin-block-start:0.65rem">Opcjonalne testy automatyczne na Windows: <code>pbi e2e probe</code> · <code>pbi e2e dax ${esc(report)}</code> · <code>pbi e2e ui ${esc(report)}</code></p>`,
+          );
+          toast(`Wygenerowano checklistę dla '${report}'`);
+        } catch (err) {
+          toast(err.message, 'err');
+        } finally {
+          setBusy(btn, false);
+        }
+      });
+    });
+
     grid.querySelectorAll('[data-save-pbip-param]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const report = btn.dataset.savePbipParam;
@@ -286,6 +333,29 @@
           });
           toast(`Zaktualizowano pDataRoot dla '${report}' (${res.valid ? 'OK' : 'uwagi'})`, res.valid ? 'ok' : 'err');
           await loadOverview();
+        } catch (err) {
+          toast(err.message, 'err');
+        } finally {
+          setBusy(btn, false);
+        }
+      });
+    });
+
+    grid.querySelectorAll('[data-e2e-checklist]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const report = btn.dataset.e2eChecklist;
+        setBusy(btn, true, 'Generuję...');
+        try {
+          const chk = await api(`/api/e2e/checklist?report=${encodeURIComponent(report)}`);
+          const pagesHtml = (chk.pages || []).length
+            ? `<div class="meta-bar">${chk.pages.map((p) => `<span class="badge ${p.changed_since_head ? 'badge-amber' : 'badge-slate'}">${esc(p.name)} (${p.visuals_count} wiz.)${p.changed_since_head ? ' · zmieniona' : ''}</span>`).join('')}</div>`
+            : '<p class="hint">Brak zdefiniowanych stron PBIR.</p>';
+          const stepsHtml = `<ol style="margin:0.5rem 0 0 1.2rem;line-height:1.6">${(chk.steps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`;
+          showLastRun(
+            `Ręczna checklista wizualna: ${report}`,
+            `${pagesHtml}${stepsHtml}<p class="hint" style="margin-block-start:0.65rem">Opcjonalne testy automatyczne na Windows: <code>pbi e2e probe</code> · <code>pbi e2e dax ${esc(report)}</code> · <code>pbi e2e ui ${esc(report)}</code></p>`,
+          );
+          toast(`Wygenerowano checklistę dla '${report}'`);
         } catch (err) {
           toast(err.message, 'err');
         } finally {
@@ -1115,6 +1185,65 @@
     searchTimer = setTimeout(() => loadActionLogsAndStats(), 220);
   });
   document.getElementById('btnReloadLogs').addEventListener('click', () => loadActionLogsAndStats());
+  let lastDiagnosticText = '';
+  document.getElementById('btnDiagnosticDump').addEventListener('click', async (e) => {
+    setBusy(e.target, true, 'Generuję zrzut...');
+    try {
+      const res = await api('/api/logs/dump?format=markdown&limit=40');
+      lastDiagnosticText = res.content || '';
+      document.getElementById('diagnosticDumpTitle').textContent = 'Zrzut diagnostyczny (Markdown — gotowy do wklejenia w czacie)';
+      document.getElementById('diagnosticDumpMeta').innerHTML = `Zapisano lokalnie w <code>${esc(res.saved_path)}</code> (folder <code>logs/</code> jest gitignored). Kliknij „Kopiuj do schowka” i wklej do czatu, gdy coś wymaga poprawki.`;
+      document.getElementById('diagnosticDumpPre').textContent = lastDiagnosticText;
+      document.getElementById('diagnosticDumpCard').hidden = false;
+      toast('Wygenerowano zrzut diagnostyczny (bez sekretów)');
+    } catch (err) {
+      toast(err.message, 'err');
+    } finally {
+      setBusy(e.target, false);
+    }
+  });
+  document.getElementById('btnE2eProbe').addEventListener('click', async (e) => {
+    setBusy(e.target, true, 'Sprawdzam E2E...');
+    try {
+      const probe = await api('/api/e2e/probe');
+      const lines = [
+        `Platforma: ${probe.platform_detail}`,
+        `PBIDesktop.exe: ${probe.pbi_desktop_exe || 'nie wykryto'}`,
+        `AdomdClient.dll: ${probe.adomd_dll || 'nie wykryto'}`,
+        `Aktywne porty msmdsrv: ${(probe.live_msmdsrv_ports || []).join(', ') || 'brak'}`,
+        `WebView2 CDP (${probe.webview2_cdp?.port || 9222}): ${probe.webview2_cdp?.reachable ? 'OK' : 'niedostępny'}`,
+        '',
+        'Dostępne warstwy (100% opcjonalne):',
+        ...Object.entries(probe.capabilities || {}).map(([k, v]) => `- ${k}: [${v.status}] ${v.reason}`),
+        '',
+        'Rekomendacje:',
+        ...(probe.recommendations || []).map((r) => `- ${r}`),
+      ];
+      lastDiagnosticText = lines.join('\n');
+      document.getElementById('diagnosticDumpTitle').textContent = 'Sonda opcjonalnego E2E (Power BI Desktop)';
+      document.getElementById('diagnosticDumpMeta').textContent = 'Sprawdzenie tylko do odczytu — brak E2E nigdy nie blokuje pracy ani ręcznej kontroli wizualnej.';
+      document.getElementById('diagnosticDumpPre').textContent = lastDiagnosticText;
+      document.getElementById('diagnosticDumpCard').hidden = false;
+      toast('Zakończono sondę E2E');
+      await loadActionLogsAndStats();
+    } catch (err) {
+      toast(err.message, 'err');
+    } finally {
+      setBusy(e.target, false);
+    }
+  });
+  document.getElementById('btnCopyDump').addEventListener('click', async () => {
+    if (!lastDiagnosticText) return;
+    try {
+      await navigator.clipboard.writeText(lastDiagnosticText);
+      toast('Skopiowano zrzut do schowka — możesz wkleić go do czatu');
+    } catch {
+      toast('Zaznacz tekst w ramce poniżej i skopiuj ręcznie (Ctrl+C)', 'warn');
+    }
+  });
+  document.getElementById('btnCloseDump').addEventListener('click', () => {
+    document.getElementById('diagnosticDumpCard').hidden = true;
+  });
   document.getElementById('btnClearLogs').addEventListener('click', async () => {
     if (!confirm('Wyczyścić szczegółowy dziennik actions.jsonl? (Stałe statystyki użycia w tool_stats.json zostaną zachowane.)')) return;
     try {

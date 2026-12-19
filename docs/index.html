@@ -1570,8 +1570,15 @@ pbi pbip add-table sales-demo data/03_curated/sales-demo/fact_sales.csv
 # Zmiana ścieżki pDataRoot na komputerze Windows:
 pbi pbip set-param sales-demo pDataRoot "C:\repos\pbi-development\data\03_curated"
 
-# Walidacja wcięć TAB w .tmdl oraz poprawności JSON PBIR:
-pbi pbip validate sales-demo</code></pre>
+# Walidacja wcięć TAB w .tmdl, poprawności JSON PBIR oraz semantyczny audyt regresji vs HEAD:
+pbi pbip validate sales-demo
+pbi pbip diff sales-demo
+
+# Opcjonalne (nieblokujące) testy E2E Power BI Desktop + zrzut diagnostyczny bez sekretów:
+pbi e2e probe                  # sprawdza PBIDesktop.exe, AdomdClient.dll, msmdsrv i WebView2 CDP
+pbi e2e checklist sales-demo   # offline checklista stron/miar zmienionych od HEAD
+pbi e2e dax sales-demo         # żywe testy miar DAX na otwartym PBI Desktop (0 admina)
+pbi log dump                   # zapisuje zanonimizowany zrzut diagnostyczny do logs/diagnostics/</code></pre>
               </div>
             </div>
 

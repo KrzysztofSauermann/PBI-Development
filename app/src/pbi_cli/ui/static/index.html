@@ -528,9 +528,26 @@
               <option value="7">Ostatnie 7 dni</option>
               <option value="30">Ostatnie 30 dni</option>
             </select>
+            <button type="button" class="btn btn-sm btn-amber" id="btnDiagnosticDump">🩺 Zrzut diagnostyczny</button>
+            <button type="button" class="btn btn-sm" id="btnE2eProbe">🧪 Sonda E2E</button>
             <button type="button" class="btn btn-sm" id="btnReloadLogs">↻ Odśwież</button>
             <button type="button" class="btn btn-sm btn-danger" id="btnClearLogs">Wyczyść dziennik (zachowaj statystyki)</button>
           </div>
+        </div>
+
+        <div class="card" id="diagnosticDumpCard" hidden>
+          <div class="card-head">
+            <h3 id="diagnosticDumpTitle">Zrzut diagnostyczny (gotowy do wklejenia w czacie)</h3>
+            <div class="btn-row">
+              <span class="badge badge-teal">Zero haseł, tokenów, danych i nazwy użytkownika</span>
+              <button type="button" class="btn btn-sm btn-primary" id="btnCopyDump">📋 Kopiuj do schowka</button>
+              <a class="btn btn-sm" id="btnDownloadDumpMd" href="/api/logs/dump?format=markdown&download=1">⬇ Pobierz .md</a>
+              <a class="btn btn-sm" id="btnDownloadDumpJson" href="/api/logs/dump?format=json&download=1">⬇ Pobierz .json</a>
+              <button type="button" class="btn btn-sm" id="btnCloseDump">Ukryj</button>
+            </div>
+          </div>
+          <div class="hint" id="diagnosticDumpMeta" style="margin-block-end:0.5rem"></div>
+          <pre id="diagnosticDumpPre" style="max-block-size:24rem;overflow:auto;padding:0.75rem;border-radius:8px;background:rgba(15,23,42,0.06);font-size:0.78rem;white-space:pre-wrap"></pre>
         </div>
 
         <div class="stats-row" id="logStatsCards"></div>

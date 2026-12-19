@@ -21,6 +21,7 @@ from pbi_cli.action_log import (
 )
 from pbi_cli.config import find_project_root, load_settings
 from pbi_cli.context import RunContext
+from pbi_cli.diagnostics import write_diagnostic_dump
 from pbi_cli.io_utils import resolve_path
 from pbi_cli.writers.builtin import write_csv, write_xlsx
 
@@ -360,3 +361,70 @@ def log_clear(
             )
     else:
         console.print("[dim]Plik logu akcji jeszcze nie istnieje.[/dim]")
+
+
+@log_app.command("dump")
+def log_dump(
+    limit: Annotated[
+        int,
+        typer.Option("--limit", "-n", help="Number of recent chronological actions to include."),
+    ] = 40,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help="Optional output path (defaults to `logs/diagnostics/diag_<timestamp>.md|json`).",
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool, typer.Option("--json", help="Generate JSON dump instead of Markdown.")
+    ] = False,
+    stdout: Annotated[
+        bool,
+        typer.Option(
+            "--stdout",
+            help="Print full dump to stdout (e.g. `pbi log dump --stdout | Set-Clipboard`).",
+        ),
+    ] = False,
+    no_e2e_probe: Annotated[
+        bool,
+        typer.Option("--no-e2e-probe", help="Skip the read-only Power BI Desktop E2E probe."),
+    ] = False,
+) -> None:
+    """Create a secret-free diagnostic dump (environment, E2E probe, errors, recent actions)."""
+    from pbi_cli.main import collect_registered_tool_names, create_app
+
+    root = find_project_root()
+    registered = collect_registered_tool_names(create_app())
+    dest_opt = resolve_path(output, root) if output is not None else None
+    fmt = "json" if json_output else "markdown"
+    dest, dump, content = write_diagnostic_dump(
+        root,
+        fmt=fmt,
+        output_path=dest_opt,
+        limit=limit,
+        include_e2e_probe=not no_e2e_probe,
+        registered_tools=registered,
+    )
+
+    if stdout:
+        typer.echo(content)
+        return
+
+    fails = len(dump.get("recent_failures") or [])
+    acts = len(dump.get("recent_actions") or [])
+    console.print(
+        f"[green]Wygenerowano zrzut diagnostyczny ({fmt}):[/green] {dest}",
+        soft_wrap=True,
+    )
+    console.print(
+        f"Zawiera: środowisko, opcjonalną sondę E2E, [cyan]{acts}[/cyan] ostatnich akcji i "
+        f"[red]{fails}[/red] błędów (bez haseł, tokenów, danych ani nazwy użytkownika)."
+    )
+    console.print(
+        "[dim]Wskazówka (Windows PowerShell): "
+        "`pbi log dump --stdout | Set-Clipboard` kopiuje zrzut prosto do schowka, "
+        "aby wkleić go do czatu.[/dim]",
+        soft_wrap=True,
+    )

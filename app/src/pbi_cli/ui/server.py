@@ -8,6 +8,7 @@ import mimetypes
 import secrets
 import threading
 import webbrowser
+from datetime import UTC, datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,6 +23,12 @@ from pbi_cli.action_log import (
     track_action,
 )
 from pbi_cli.context import PbiCliError
+from pbi_cli.diagnostics import (
+    build_diagnostic_dump,
+    format_diagnostic_dump_markdown,
+    write_diagnostic_dump,
+)
+from pbi_cli.e2e import build_manual_checklist, probe_e2e_environment
 from pbi_cli.pbip_audit import audit_pbip_against_git
 from pbi_cli.ui.service import MAX_UPLOAD_BYTES, PbiUiService, _ensure_within
 
@@ -294,6 +301,99 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                         registered_tools=registered,
                     )
                 )
+            elif path == "/api/logs/dump":
+                from pbi_cli.main import collect_registered_tool_names, create_app
+
+                lim_raw = q("limit", "40")
+                limit = int(lim_raw) if lim_raw.isdigit() else 40
+                fmt = (q("format", "markdown") or "markdown").lower()
+                download = q("download", "0") in {"1", "true", "yes"}
+                include_probe = q("e2e_probe", "1") not in {"0", "false", "no"}
+                registered = collect_registered_tool_names(create_app())
+
+                if download:
+                    dump = build_diagnostic_dump(
+                        self.server.project_root,
+                        limit=limit,
+                        include_e2e_probe=include_probe,
+                        registered_tools=registered,
+                    )
+                    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+                    if fmt == "json":
+                        body = (json.dumps(dump, indent=2, ensure_ascii=False) + "\n").encode(
+                            "utf-8"
+                        )
+                        self._send_bytes(
+                            body,
+                            "application/json; charset=utf-8",
+                            download_name=f"pbi_diag_{stamp}.json",
+                        )
+                    else:
+                        md = format_diagnostic_dump_markdown(dump)
+                        self._send_bytes(
+                            md.encode("utf-8"),
+                            "text/markdown; charset=utf-8",
+                            download_name=f"pbi_diag_{stamp}.md",
+                        )
+                    return
+
+                dest, dump, content = write_diagnostic_dump(
+                    self.server.project_root,
+                    fmt="json" if fmt == "json" else "markdown",
+                    limit=limit,
+                    include_e2e_probe=include_probe,
+                    registered_tools=registered,
+                )
+                self._send_json(
+                    {
+                        "saved_path": str(dest),
+                        "format": "json" if fmt == "json" else "markdown",
+                        "content": content,
+                        "dump": dump,
+                    }
+                )
+            elif path == "/api/e2e/probe":
+                with track_action(
+                    self.server.project_root,
+                    tool="pbi.e2e.probe",
+                    surface="ui",
+                    args={},
+                ):
+                    probe = probe_e2e_environment(self.server.project_root, check_cdp=True)
+                    record_action_detail(
+                        summary=(
+                            f"E2E probe ({probe['platform']}): "
+                            f"dax={probe['capabilities']['dax_live']['status']}, "
+                            f"playwright={probe['capabilities']['ui_playwright_cdp']['status']}"
+                        ),
+                        metrics={
+                            "platform": probe["platform"],
+                            "capabilities": {
+                                k: v["status"] for k, v in probe["capabilities"].items()
+                            },
+                        },
+                    )
+                self._send_json(probe)
+            elif path == "/api/e2e/checklist":
+                rep = q("report")
+                with track_action(
+                    self.server.project_root,
+                    tool="pbi.e2e.checklist",
+                    surface="ui",
+                    args={"report": rep},
+                ):
+                    chk = build_manual_checklist(rep, self.server.project_root)
+                    record_action_detail(
+                        summary=(
+                            f"Manual checklist for '{chk['report']}' "
+                            f"({len(chk['pages'])} pages)"
+                        ),
+                        metrics={
+                            "pages": len(chk["pages"]),
+                            "changed_pages": len(chk["changed_pages"]),
+                        },
+                    )
+                self._send_json(chk)
             else:
                 self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
         except (PbiCliError, ValueError) as exc:

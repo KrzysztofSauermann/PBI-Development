@@ -33,6 +33,9 @@ _EXTRAS: list[tuple[str, str, str]] = [
     ("duckdb", "duckdb", 'pip install -e ".[duckdb]"'),
     ("fastexcel", "fastexcel", 'pip install -e ".[fastexcel]"'),
     ("pandas", "pandas", 'pip install -e ".[pandas]"'),
+    ("e2e-playwright (opt.)", "playwright", 'pip install -e ".[e2e-playwright]"'),
+    ("e2e-win (opt., Win)", "pywinauto", 'pip install -e ".[e2e-win]"'),
+    ("e2e-visual (opt.)", "PIL", 'pip install -e ".[e2e-visual]"'),
     ("dev", "pytest", 'pip install -e ".[dev]"'),
     ("dev", "ruff", 'pip install -e ".[dev]"'),
 ]

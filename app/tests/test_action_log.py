@@ -250,3 +250,101 @@ def test_permanent_stats_survive_rotation_clear_and_export(
     res = runner.invoke(app, ["log", "stats", "--export", str(export_xlsx)])
     assert res.exit_code == 0
     assert export_xlsx.is_file()
+
+
+def test_diagnostic_dump_redacts_secrets_emails_and_usernames_and_works_in_ui(
+    isolated_root: Path,
+) -> None:
+    # Put real-looking secrets in .env (dump must ONLY show key names, never values!)
+    (isolated_root / ".env").write_text(
+        "PBI_ENV=prod\n"
+        "DB_POSTGRES_URL=postgresql+psycopg://admin:UltraSecretDb99@db.corp:5432/bi\n"
+        "SHAREPOINT_TENANT_ID=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\n"
+        "SHAREPOINT_SYNC_DIR=C:\\Users\\jkowalski\\OneDrive - Firma\\BI\n",
+        encoding="utf-8",
+    )
+
+    fake_jwt = (
+        "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9."
+        "eyJzdWIiOiJ1c2VyOTk5In0."
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV"
+    )
+    append_action_event(
+        isolated_root,
+        tool="pbi.e2e.dax",
+        surface="cli",
+        status="failed",
+        exit_code=1,
+        args={"report": "b2b-people", "path": r"C:\Users\jkowalski\repo\report.pbip"},
+        error_type="RuntimeError",
+        error=(
+            f"ADOMD error for jan.kowalski@firma.pl at /Users/macuser/work "
+            f"Bearer {fake_jwt}"
+        ),
+        metrics={"port": 54321},
+    )
+
+    runner = CliRunner()
+    app = create_app()
+
+    # 1. Markdown dump via CLI (`--stdout` + file saved in logs/diagnostics/)
+    r_md = runner.invoke(app, ["log", "dump", "--no-e2e-probe", "--stdout"])
+    assert r_md.exit_code == 0, r_md.output
+    md = r_md.output
+    assert "# pbi-development — Zrzut diagnostyczny" in md
+    assert "pbi.e2e.dax" in md
+    assert "DB_POSTGRES_URL" in md
+    assert "Users" in md and "<user>" in md
+    assert "/Users/<user>" in md
+    assert "<redacted-email>" in md
+    for forbidden in (
+        "UltraSecretDb99",
+        "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        "jkowalski",
+        "macuser",
+        "jan.kowalski@firma.pl",
+        fake_jwt,
+    ):
+        assert forbidden not in md
+
+    # 2. JSON dump via CLI saved to logs/diagnostics/
+    r_json = runner.invoke(app, ["log", "dump", "--json", "--no-e2e-probe", "--stdout"])
+    assert r_json.exit_code == 0, r_json.output
+    payload = json.loads(r_json.output)
+    assert payload["environment"]["env_file_exists"] is True
+    assert payload["environment"]["env_keys_configured"]["DB_POSTGRES_URL"] is True
+    assert len(payload["recent_failures"]) == 1
+    assert payload["recent_failures"][0]["tool"] == "pbi.e2e.dax"
+    assert payload["recent_failures"][0]["args"]["path"] == r"C:\Users\<user>\repo\report.pbip"
+    diag_files = list((isolated_root / "logs" / "diagnostics").glob("diag_*"))
+    assert len(diag_files) >= 2
+
+    # 3. Verify UI endpoints `/api/logs/dump`, `/api/e2e/probe`
+    token = "diag-ui-csrf-token"
+    srv = create_ui_server(isolated_root, port=0, csrf_token=token)
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        with urllib.request.urlopen(
+            f"{base}/api/logs/dump?format=markdown&e2e_probe=0", timeout=5
+        ) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        assert "# pbi-development — Zrzut diagnostyczny" in data["content"]
+        assert "UltraSecretDb99" not in data["content"]
+        assert "jkowalski" not in data["content"]
+
+        with urllib.request.urlopen(
+            f"{base}/api/logs/dump?format=json&download=1&e2e_probe=0", timeout=5
+        ) as resp:
+            assert "attachment" in (resp.headers.get("Content-Disposition") or "")
+            dl = json.loads(resp.read().decode("utf-8"))
+        assert dl["dump_version"] == 1
+
+        with urllib.request.urlopen(f"{base}/api/e2e/probe", timeout=5) as resp:
+            probe = json.loads(resp.read().decode("utf-8"))
+        assert probe["capabilities"]["manual_checklist"]["status"] == "ready"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=2)
