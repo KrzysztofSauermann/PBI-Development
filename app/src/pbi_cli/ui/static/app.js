@@ -780,6 +780,52 @@
     }
   });
 
+  document.getElementById('adoptForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    const name = document.getElementById('adoptName').value.trim();
+    const srcPath = document.getElementById('adoptSourcePath').value.trim();
+    const pbixInput = document.getElementById('adoptPbixFile');
+    const pbixFile = pbixInput.files?.[0];
+    if (!srcPath && !pbixFile) {
+      toast('Podaj ścieżkę do .pbip/.pbix albo wybierz plik .pbix', 'err');
+      return;
+    }
+    setBusy(btn, true, 'Adoptuję...');
+    try {
+      let res;
+      if (pbixFile && !srcPath) {
+        const qs = new URLSearchParams({ name, filename: pbixFile.name, source_type: 'local_file' });
+        res = await api(`/api/adopt-pbix?${qs.toString()}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: pbixFile,
+        });
+      } else {
+        res = await api('/api/init', {
+          method: 'POST',
+          json: { name, kind: 'report', source_type: 'local_file', from_existing: srcPath },
+        });
+      }
+      const warns = (res.validation_warnings || []).map((w) => `<div class="notice warn">${esc(w)}</div>`).join('');
+      const errs = (res.validation_errors || []).map((er) => `<div class="notice err">${esc(er)}</div>`).join('');
+      const summary = res.mode === 'pbix'
+        ? `Zaadoptowano <strong>.pbix</strong> jako <code>${esc(res.name)}</code>:<br>• Kopia bazowa: <code>${esc(res.pbix_file)}</code><br>• Strony: ${(res.pbix_meta?.pages || []).length}, wizualizacje: ${res.pbix_meta?.total_visuals ?? 0}<br><br>Następny krok: otwórz plik w Power BI Desktop → <strong>File → Save As → .pbip</strong> (TMDL + PBIR) do <code>app/reports/${esc(res.name)}/pbip/</code>, a potem zrób commit bazowy!`
+        : `Zaadoptowano <strong>.pbip</strong> jako <code>${esc(res.name)}</code>:<br>• Projekt: <code>${esc(res.pbip_file)}</code><br>• TMDL: ${res.tmdl_ready ? 'OK' : 'wymaga konwersji'} · PBIR: ${res.pbir_ready ? 'OK' : 'wymaga konwersji'}<br><br><strong>Ważne:</strong> Zrób lokalny commit bazowy PRZED zmianami agenta, aby <code>pbi pbip diff ${esc(res.name)}</code> wykrywał każdą regresję względem działającego oryginału!`;
+      document.getElementById('adoptResult').innerHTML = `<div class="notice">${summary}</div>${warns}${errs}`;
+      toast(`Zaadoptowano raport '${res.name}' (${res.mode})`);
+      document.getElementById('adoptName').value = '';
+      document.getElementById('adoptSourcePath').value = '';
+      pbixInput.value = '';
+      await refreshAll();
+    } catch (err) {
+      document.getElementById('adoptResult').innerHTML = `<div class="notice err">${esc(err.message)}</div>`;
+      toast(err.message, 'err');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
   // ---------- Settings, SharePoint & Auth ----------
   function populateSettingsForm(envData) {
     const form = document.getElementById('settingsForm');

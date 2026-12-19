@@ -50,6 +50,7 @@ from pbi_cli.pbip import (
     set_pbip_parameter,
     validate_pbip,
 )
+from pbi_cli.pbip_adopt import adopt_existing_report
 from pbi_cli.registry import discover_plugins
 from pbi_cli.runner import run_pipeline
 from pbi_cli.transforms.builtin import _slugify_column
@@ -921,12 +922,50 @@ class PbiUiService:
         kind: str = "report",
         source_type: str = "local_file",
         with_pbip: bool = True,
+        from_existing: str | None = None,
     ) -> dict[str, Any]:
         clean_name = name.strip().lower()
         if not _NAME_RE.fullmatch(clean_name):
             raise ConfigError(
                 "Nieprawidłowa nazwa. Użyj małych liter, cyfr, '-' lub '_' (np. `b2b-people`)."
             )
+
+        if from_existing and from_existing.strip():
+            if source_type not in _PIPELINE_TEMPLATES:
+                raise ConfigError("Obsługiwane typy źródeł: local_file, sharepoint, database.")
+            src_raw = Path(from_existing.strip()).expanduser()
+            src_path = (
+                src_raw.resolve()
+                if src_raw.is_absolute()
+                else (self.project_root / src_raw).resolve()
+            )
+            adopted = adopt_existing_report(
+                name=clean_name,
+                source_path=src_path,
+                project_root=self.project_root,
+                pipeline_template=_PIPELINE_TEMPLATES[source_type],
+                transforms_template=_TRANSFORMS_TEMPLATE,
+                source_type=source_type,
+            )
+            return {
+                "kind": "adopted",
+                "mode": adopted["mode"],
+                "name": clean_name,
+                "report_dir": _rel_str(Path(adopted["report_dir"]), self.project_root),
+                "raw_dir": _rel_str(Path(adopted["raw_dir"]), self.project_root),
+                "pbip_file": _rel_str(Path(adopted["pbip_file"]), self.project_root)
+                if adopted["pbip_file"]
+                else "",
+                "pbix_file": _rel_str(Path(adopted["pbix_file"]), self.project_root)
+                if adopted["pbix_file"]
+                else "",
+                "tmdl_ready": adopted["tmdl_ready"],
+                "pbir_ready": adopted["pbir_ready"],
+                "pbip_meta": adopted.get("pbip_meta"),
+                "pbix_meta": adopted.get("pbix_meta"),
+                "validation_errors": adopted.get("validation_errors") or [],
+                "validation_warnings": adopted.get("validation_warnings") or [],
+            }
 
         if kind == "recipe":
             recipes_dir = resolve_app_subdir(self.project_root, "recipes")
@@ -991,6 +1030,45 @@ class PbiUiService:
             "raw_dir": _rel_str(raw_drop_dir, self.project_root),
             "pbip_file": pbip_rel,
         }
+
+    def adopt_uploaded_pbix(
+        self,
+        *,
+        name: str,
+        filename: str,
+        payload: bytes,
+        source_type: str = "local_file",
+    ) -> dict[str, Any]:
+        clean_name = name.strip().lower()
+        if not _NAME_RE.fullmatch(clean_name):
+            raise ConfigError(
+                "Nieprawidłowa nazwa. Użyj małych liter, cyfr, '-' lub '_' (np. `b2b-people`)."
+            )
+        if not payload:
+            raise ConfigError("Przesłany plik `.pbix` jest pusty.")
+        if len(payload) > MAX_UPLOAD_BYTES:
+            raise ConfigError(
+                f"Plik `.pbix` przekracza limit {MAX_UPLOAD_BYTES // (1024 * 1024)} MB."
+            )
+        base = Path(filename).name.strip()
+        if Path(base).suffix.lower() != ".pbix":
+            raise ConfigError(
+                "W tym miejscu można przesłać wyłącznie plik z rozszerzeniem `.pbix`."
+            )
+        safe_base = _SAFE_FILENAME_RE.sub("_", base).strip(". ") or f"{clean_name}.pbix"
+        tmp_dir = self.project_root / "data" / "02_staging" / "_pbix_upload_tmp"
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        tmp_pbix = tmp_dir / safe_base
+        try:
+            tmp_pbix.write_bytes(payload)
+            return self.create_report_or_recipe(
+                name=clean_name,
+                kind="report",
+                source_type=source_type,
+                from_existing=str(tmp_pbix),
+            )
+        finally:
+            tmp_pbix.unlink(missing_ok=True)
 
     def update_pbip_param(self, report: str, param_name: str, new_value: str) -> dict[str, Any]:
         pbip_dir = resolve_pbip_dir(report, self.project_root)

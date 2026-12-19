@@ -46,7 +46,7 @@ All project skills live in `.agents/skills/` (discovered automatically by GitHub
 ## Key Workflows & CLI Commands
 
 - **Run all local pipelines safely (default offline mode):** `pbi run --all --skip-missing`
-- **Initialize a new report in this monorepo:** `pbi init <report-name>` (creates `app/reports/<report-name>/{pbip,pbix,pipelines}` + `data/01_raw/<report-name>/`)
+- **Initialize a new report or adopt an existing working report:** `pbi init <report-name>` (new) OR `pbi init <report-name> --from <path-to-.pbip-or-.pbix>` (adopts existing report preserving `lineageTag`s; always create a clean local Git baseline commit before editing so `pbi pbip diff` catches regressions!)
 - **Inspect, validate, or audit `.pbip` changes:** `pbi pbip inspect <report>` · `pbi pbip validate <report>` · `pbi pbip diff <report>` (semantic diff vs `HEAD` catching changed `lineageTag`, broken visual bindings, and duplicate DAX measures)
 - **Zero-token `.pbip` agent guard hooks (`.github/hooks/pbip-guard.json`):** `PostToolUse` validates touched `.pbip` files silently (`0` tokens when clean) and logs `pbi.pbip.agent_edit`; `Stop` records a semantic turn summary (`pbi.pbip.agent_turn_audit`) to `logs/actions/actions.jsonl` and permanent `logs/actions/tool_stats.json`, only alerting Copilot if an error-level regression occurs.
 - **Add a curated XLSX/CSV table into `.pbip` TMDL:** `pbi pbip add-table <report> <file.xlsx|csv>`

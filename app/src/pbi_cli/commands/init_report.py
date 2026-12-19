@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
+from pbi_cli.action_log import record_action_detail
 from pbi_cli.config import find_project_root, resolve_app_subdir
+from pbi_cli.context import PbiCliError
 from pbi_cli.pbip import scaffold_pbip
+from pbi_cli.pbip_adopt import adopt_existing_report
 
 console = Console()
 
@@ -273,9 +278,20 @@ def init_report(
             help="Scaffold a `.pbip` (TMDL + PBIR) Power BI Project for agent-assisted editing.",
         ),
     ] = True,
+    from_existing: Annotated[
+        Path | None,
+        typer.Option(
+            "--from",
+            "-f",
+            help=(
+                "Adopt an existing working report (`.pbip` file/folder or `.pbix` file) "
+                "instead of creating a blank report."
+            ),
+        ),
+    ] = None,
     force: Annotated[bool, typer.Option(help="Overwrite existing files if target exists.")] = False,
 ) -> None:
-    """Scaffold a new report (`reports/<name>/`) or transform recipe (`recipes/<name>.yaml`)."""
+    """Scaffold a new report (`reports/<name>/`), adopt an existing `.pbip`/`.pbix`, or recipe."""
     if not _NAME_RE.fullmatch(name):
         console.print(
             "[red]Invalid name.[/red] Use lowercase letters, digits, '-' or '_' "
@@ -310,6 +326,97 @@ def init_report(
             "Use: local_file, sharepoint, database."
         )
         raise typer.Exit(code=1)
+
+    if from_existing is not None:
+        src_resolved = (
+            from_existing.expanduser().resolve()
+            if from_existing.expanduser().is_absolute()
+            else (Path.cwd() / from_existing).resolve()
+        )
+        if not src_resolved.exists():
+            alt = (root / from_existing).resolve()
+            if alt.exists():
+                src_resolved = alt
+        try:
+            adopted = adopt_existing_report(
+                name=name,
+                source_path=src_resolved,
+                project_root=root,
+                pipeline_template=_PIPELINE_TEMPLATES[source_type],
+                transforms_template=_TRANSFORMS_TEMPLATE,
+                source_type=source_type,
+                force=force,
+            )
+        except PbiCliError as exc:
+            console.print(f"[red]{escape(str(exc))}[/red]", soft_wrap=True)
+            raise typer.Exit(code=1) from exc
+
+        record_action_detail(
+            summary=f"Adopted existing {adopted['mode']} report '{name}'",
+            outputs=[p for p in (adopted["pbip_file"], adopted["pbix_file"]) if p],
+            metrics={
+                "mode": adopted["mode"],
+                "tmdl_ready": adopted["tmdl_ready"],
+                "pbir_ready": adopted["pbir_ready"],
+            },
+        )
+        console.print(
+            f"[green]Zaadoptowano istniejący raport ({adopted['mode'].upper()}):[/green] "
+            f"{adopted['report_dir']}",
+            soft_wrap=True,
+        )
+        console.print(f"  • Folder na surowe pliki: {adopted['raw_dir']}", soft_wrap=True)
+        if adopted["pbip_file"]:
+            console.print(
+                "  • Projekt `.pbip` (zachowano oryginalne lineageTag): "
+                f"{adopted['pbip_file']}",
+                soft_wrap=True,
+            )
+        if adopted["pbix_file"]:
+            console.print(f"  • Kopia bazowa `.pbix`: {adopted['pbix_file']}", soft_wrap=True)
+            pbix_m = adopted.get("pbix_meta") or {}
+            console.print(
+                f"  • Odczytano strony: {len(pbix_m.get('pages') or [])}, "
+                f"wizualizacje: {pbix_m.get('total_visuals', 0)}"
+            )
+        if adopted.get("pbip_meta"):
+            pm = adopted["pbip_meta"]
+            n_measures = sum(len(t.get("measures") or []) for t in pm.get("tables") or [])
+            console.print(
+                f"  • Inwentaryzacja TMDL/PBIR: {len(pm.get('tables') or [])} tabel, "
+                f"{n_measures} miar DAX, {len(pm.get('pages') or [])} stron"
+            )
+        for warn in adopted.get("validation_warnings") or []:
+            console.print(f"  [yellow]![/yellow] {escape(warn)}", soft_wrap=True)
+        for err in adopted.get("validation_errors") or []:
+            console.print(f"  [red]✗[/red] {escape(err)}", soft_wrap=True)
+
+        console.print("\nNastępne kroki:")
+        if adopted["mode"] == "pbix":
+            console.print(
+                f"  1. Otwórz {adopted['pbix_file']} w Power BI Desktop (Windows).", soft_wrap=True
+            )
+            console.print(
+                f"  2. Zrób File → Save As → Power BI Project (.pbip) (z włączonym TMDL + PBIR) "
+                f"do: {Path(adopted['report_dir']) / 'pbip'}",
+                soft_wrap=True,
+            )
+            console.print(
+                f"  3. Uruchom `pbi pbip validate {name}` i zapisz lokalny commit bazowy "
+                "PRZED zmianami agenta."
+            )
+        else:
+            console.print(
+                f"  1. Zapisz lokalny commit bazowy PRZED edycją (`git add app/reports/{name} && "
+                f'git commit -m "chore: adopt {name} baseline"`), aby `pbi pbip diff {name}` '
+                "wykrywał każdą regresję względem oryginału."
+            )
+            console.print(f"  2. Obejrzyj strukturę: `pbi pbip inspect {name}`")
+            console.print(
+                f"  3. Wprowadź zmiany z GitHub Copilot i sprawdź: `pbi pbip diff {name}`"
+            )
+        return
+
     report_dir = resolve_app_subdir(root, "reports") / name
     if report_dir.exists() and not force:
         console.print(

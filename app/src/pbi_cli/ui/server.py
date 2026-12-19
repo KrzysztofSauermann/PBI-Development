@@ -353,6 +353,35 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(res, HTTPStatus.CREATED)
                 return
 
+            if path == "/api/adopt-pbix":
+                payload = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                rep_name = q("name", "")
+                filename = unquote(q("filename", ""))
+                src_type = q("source_type", "local_file")
+                with track_action(
+                    root,
+                    tool="pbi.init",
+                    surface="ui",
+                    args={
+                        "name": rep_name,
+                        "mode": "adopt_pbix",
+                        "filename": filename,
+                        "size_bytes": len(payload),
+                    },
+                ):
+                    res = svc.adopt_uploaded_pbix(
+                        name=rep_name,
+                        filename=filename,
+                        payload=payload,
+                        source_type=src_type,
+                    )
+                    record_action_detail(
+                        summary=f"Adopted existing .pbix report '{rep_name}'",
+                        outputs=[res["pbix_file"]] if res.get("pbix_file") else [],
+                    )
+                self._send_json(res, HTTPStatus.CREATED)
+                return
+
             body = self._read_json()
 
             if path == "/api/logs/clear":
@@ -478,12 +507,19 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                     "kind": str(body.get("kind") or "report"),
                     "source_type": str(body.get("source_type") or "local_file"),
                     "with_pbip": bool(body.get("with_pbip", True)),
+                    "from_existing": str(body.get("from_existing") or "").strip() or None,
                 }
                 with track_action(root, tool="pbi.init", surface="ui", args=args):
                     res = svc.create_report_or_recipe(**args)
-                    out_p = res.get("pbip_file") or res.get("created_path") or res.get("report_dir")
+                    out_p = (
+                        res.get("pbip_file")
+                        or res.get("pbix_file")
+                        or res.get("created_path")
+                        or res.get("report_dir")
+                    )
+                    verb = "Adopted existing" if args["from_existing"] else "Initialized"
                     record_action_detail(
-                        summary=f"Initialized {args['kind']} '{args['name']}'",
+                        summary=f"{verb} {args['kind']} '{args['name']}'",
                         outputs=[out_p] if out_p else [],
                     )
                 self._send_json(res, HTTPStatus.CREATED)

@@ -274,7 +274,7 @@ W **Harmonogramie zadań Windows** (*Task Scheduler*) utwórz zadanie z akcją:
 | `pbi profile <plik>` | Generuje offline'owy raport jakości danych HTML (otwierany w przeglądarce / VS Code). |
 | `pbi ui [--port 8765] [--no-browser]` | Uruchamia 100% lokalny panel przeglądarkowy (`127.0.0.1`) z 6 zakładkami: pulpitem raportów, drag & drop plików, transformacjami, join/SQLite, `init`, ustawieniami `.env`/SharePoint/DPAPI oraz **Dziennikiem akcji & Statystykami**. |
 | `pbi log tail\|stats\|clear` | Chronologiczny, lokalny action log (w konwencji wywołań tooli MCP, `logs/actions/actions.jsonl`, bez sekretów) oraz statystyki używanych i **nieużywanych** narzędzi CLI/UI z podziałem na aktorów (`--actor copilot`, `human`, `pbi-flow`). |
-| `pbi init <nazwa> [--type report\|recipe] [--source local_file\|sharepoint\|database] [--pbip\|--no-pbip]` | Tworzy szkielet raportu w `app/reports/<nazwa>/` (z `.pbip` TMDL+PBIR, `pbix/`, `pipelines/`, `data/01_raw/<nazwa>/`) lub przepisu w `app/recipes/<nazwa>.yaml`. |
+| `pbi init <nazwa> [--from <istniejący.pbip\|.pbix>] [--type report\|recipe] [--source ...]` | Tworzy nowy raport w `app/reports/<nazwa>/` (z `.pbip`, `pbix/`, `pipelines/`, `data/01_raw/<nazwa>/`), **adoptuje istniejący działający raport (`--from`) z zachowaniem `lineageTag`/miar/stron** albo tworzy przepis w `app/recipes/`. |
 | `pbi pbip init\|inspect\|validate\|diff\|set-param\|add-table` | Obsługa projektów `.pbip` (TMDL + PBIR): podgląd tabel/miar/stron, walidacja TAB/JSON, **semantyczny diff i wykrywacz regresji (`diff`: `lineageTag`, zerwane wiązania wizuali, duplikaty DAX)**, zmiana `pDataRoot`, generowanie tabel TMDL. |
 | `pbi transform <plik> --recipe <przepis> [--output <plik>] [--json]` | Przerabia wskazany zewnętrzny plik Excel/CSV (mapowanie ID, reguły, kwarantanna) i pokazuje raport zmian. |
 | `pbi join <lewy> <prawy> --how left\|right\|inner\|full ...` | Łączy dwa źródła (Excel, CSV, Parquet, SQLite), wybiera wskazane kolumny i zapisuje do XLSX/CSV/Parquet/SQLite. |
@@ -311,6 +311,7 @@ git commit -m "chore: initialize pbi-development workspace and CLI"
   - `python-cli.instructions.md` — przy kodzie Pythona w `app/**/*.py`.
 - **Gotowe komendy `/` w czacie GitHub Copilot (`.github/prompts/`):**
   - `/new-report` — tworzy nowy raport w monorepo (`pbi init`), sprawdza surowe pliki, buduje pipeline i `.pbip`,
+  - `/adopt-report` — adoptuje **istniejący, działający raport** (`.pbip` lub `.pbix`) przez `pbi init --from`, zapisuje czysty commit bazowy i pilnuje dotychczasowego stylu oraz `lineageTag`,
   - `/prepare-data` — analizuje zewnętrzne pliki Excel/CSV i przygotowuje powtarzalny `pbi transform` / `pbi join` / SQLite z audytem ID i kwarantanną,
   - `/review-pbip` — przeprowadza pełny audyt modelu `.pbip` (TMDL, DAX, układ stron PBIR),
   - `/local-checkpoint` — uruchamia `pbi flow run local-ci`, sprawdza `git status` pod kątem sekretów i robi lokalny commit.

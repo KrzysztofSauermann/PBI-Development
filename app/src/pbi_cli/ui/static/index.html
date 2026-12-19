@@ -335,45 +335,73 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 4: INIT NEW REPORT / RECIPE ==================== -->
+      <!-- ==================== TAB 4: INIT NEW OR ADOPT EXISTING REPORT ==================== -->
       <section class="panel" id="panel-init" role="tabpanel" aria-labelledby="tab-btn-init" hidden>
-        <div class="card narrow-card">
-          <div class="card-head">
-            <h3>Utwórz nowy raport lub przepis (<code>pbi init</code>)</h3>
-            <span class="badge badge-amber">Monorepo + .pbip</span>
-          </div>
-          <p class="hint">Tworzy odizolowany folder w <code>app/reports/&lt;nazwa&gt;/</code> (z projektem <code>.pbip</code> dla GitHub Copilot, <code>pbix/</code> i <code>pipelines/</code>) oraz osobny katalog na surowe pliki <code>data/01_raw/&lt;nazwa&gt;/</code>.</p>
-          <form id="initForm" class="form-stack">
-            <label class="field">
-              <span>Nazwa (małe litery, cyfry, <code>-</code> lub <code>_</code>)</span>
-              <input type="text" id="initName" required pattern="[a-z0-9][a-z0-9\-_]{0,63}" placeholder="np. b2b-people lub finance-pnl">
-            </label>
-            <div class="form-grid-2">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>Utwórz nowy raport lub przepis (<code>pbi init</code>)</h3>
+              <span class="badge badge-amber">Od zera + .pbip</span>
+            </div>
+            <p class="hint">Tworzy odizolowany folder w <code>app/reports/&lt;nazwa&gt;/</code> (z projektem <code>.pbip</code> dla GitHub Copilot, <code>pbix/</code> i <code>pipelines/</code>) oraz osobny katalog na surowe pliki <code>data/01_raw/&lt;nazwa&gt;/</code>.</p>
+            <form id="initForm" class="form-stack">
               <label class="field">
-                <span>Co utworzyć</span>
-                <select id="initKind">
-                  <option value="report">Nowy raport w app/reports/&lt;nazwa&gt;/</option>
-                  <option value="recipe">Nowy przepis w app/recipes/&lt;nazwa&gt;.yaml</option>
-                </select>
+                <span>Nazwa (małe litery, cyfry, <code>-</code> lub <code>_</code>)</span>
+                <input type="text" id="initName" required pattern="[a-z0-9][a-z0-9\-_]{0,63}" placeholder="np. b2b-people lub finance-pnl">
               </label>
-              <label class="field" id="initSourceWrap">
-                <span>Domyślne źródło danych</span>
-                <select id="initSource">
-                  <option value="local_file">local_file (lokalne Excel/CSV — zalecane)</option>
-                  <option value="sharepoint">sharepoint (OneDrive local_sync)</option>
-                  <option value="database">database (PostgreSQL)</option>
-                </select>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Co utworzyć</span>
+                  <select id="initKind">
+                    <option value="report">Nowy raport w app/reports/&lt;nazwa&gt;/</option>
+                    <option value="recipe">Nowy przepis w app/recipes/&lt;nazwa&gt;.yaml</option>
+                  </select>
+                </label>
+                <label class="field" id="initSourceWrap">
+                  <span>Domyślne źródło danych</span>
+                  <select id="initSource">
+                    <option value="local_file">local_file (lokalne Excel/CSV — zalecane)</option>
+                    <option value="sharepoint">sharepoint (OneDrive local_sync)</option>
+                    <option value="database">database (PostgreSQL)</option>
+                  </select>
+                </label>
+              </div>
+              <label class="check-row" id="initPbipWrap">
+                <input type="checkbox" id="initWithPbip" checked>
+                <span>Utwórz szkielet projektu <code>.pbip</code> (TMDL + PBIR) do pracy z GitHub Copilot</span>
               </label>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Utwórz nowy szkielet</button>
+              </div>
+            </form>
+            <div id="initResult"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Zaadoptuj istniejący, działający raport (<code>--from</code>)</h3>
+              <span class="badge badge-teal">.pbip lub .pbix</span>
             </div>
-            <label class="check-row" id="initPbipWrap">
-              <input type="checkbox" id="initWithPbip" checked>
-              <span>Utwórz szkielet projektu <code>.pbip</code> (TMDL + PBIR) do pracy z GitHub Copilot</span>
-            </label>
-            <div class="btn-row">
-              <button type="submit" class="btn btn-primary">Utwórz szkielet</button>
-            </div>
-          </form>
-          <div id="initResult"></div>
+            <p class="hint">Masz już działający raport i chcesz wprowadzić w nim zmiany z pomocą agentów? Wklej ścieżkę do istniejącego folderu/pliku <code>.pbip</code> (zachowuje oryginalne miary, wizuale i <code>lineageTag</code>) <strong>albo</strong> wskaż/wybierz plik <code>.pbix</code> (kopia bazowa + instrukcja jednorazowego eksportu do <code>.pbip</code>).</p>
+            <form id="adoptForm" class="form-stack">
+              <label class="field">
+                <span>Nazwa raportu w tym repo (slug)</span>
+                <input type="text" id="adoptName" required pattern="[a-z0-9][a-z0-9\-_]{0,63}" placeholder="np. hr-b2b-existing">
+              </label>
+              <label class="field">
+                <span>Ścieżka na dysku do istniejącego <code>.pbip</code>, folderu z <code>.pbip</code> lub <code>.pbix</code></span>
+                <input type="text" id="adoptSourcePath" placeholder="np. C:\BI\MojRaport\MojRaport.pbip albo C:\BI\MojRaport.pbix">
+              </label>
+              <label class="field">
+                <span>LUB wybierz lokalny plik <code>.pbix</code> do przesłania jako kopia bazowa</span>
+                <input type="file" id="adoptPbixFile" accept=".pbix">
+              </label>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-amber">Zaadoptuj raport do projektu</button>
+              </div>
+            </form>
+            <div id="adoptResult"></div>
+          </div>
         </div>
       </section>
 

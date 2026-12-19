@@ -1032,7 +1032,7 @@
               <div class="stat-label">gotowych transformacji YAML i walidatorów jakości (w tym polski NIP)</div>
             </div>
             <div class="stat-card">
-              <div class="stat-num">46 / 46</div>
+              <div class="stat-num">50 / 50</div>
               <div class="stat-label">testów <code>pytest</code> + lokalne CI/CD (<code>pbi flow run local-ci</code>)</div>
             </div>
           </div>
@@ -1390,6 +1390,7 @@
               <div class="card-title">Komendy <code>/</code> (<code>.github/prompts/</code>)</div>
               <ul>
                 <li><code>/new-report &lt;nazwa&gt;</code> — skanuje istniejące raporty pod kątem stylu, pyta o UI/UX i nazewnictwo miarek, uruchamia <code>pbi init</code>, buduje pipeline + <code>.pbip</code> i na końcu pyta o zapis wniosków jako skill.</li>
+                <li><code>/adopt-report &lt;nazwa&gt; &lt;ścieżka&gt;</code> — adoptuje <strong>istniejący, działający raport</strong> (<code>.pbip</code> lub <code>.pbix</code> przez <code>pbi init --from</code>), robi commit bazowy i bezpiecznie planuje zmiany bez psucia <code>lineageTag</code> i obecnego stylu.</li>
                 <li><code>/prepare-data &lt;ścieżka&gt;</code> — bada surowy plik (<code>pbi inspect</code>), dobiera przepis <code>transform</code> / <code>join</code> / SQLite i raportuje zmiany ID oraz kwarantannę.</li>
                 <li><code>/review-pbip &lt;raport&gt;</code> — audytuje model TMDL (w tym duplikaty i nadmiar miarek), DAX oraz układ UI/UX stron PBIR.</li>
                 <li><code>/local-checkpoint</code> — odpala <code>pbi flow run local-ci</code>, sprawdza <code>git status</code> pod kątem wycieku sekretów/danych i zapisuje czysty lokalny commit.</li>
