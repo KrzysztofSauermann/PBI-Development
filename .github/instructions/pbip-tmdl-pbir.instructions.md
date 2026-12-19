@@ -6,6 +6,17 @@ applyTo: 'app/reports/**/pbip/**'
 
 # PBIP / TMDL / PBIR Editing Rules
 
+## Critical Report Authoring Rules (UI/UX, Measures, Lessons Learned)
+
+- **UI & UX first — always ask about visual style:** Corporate UI/UX quality is critical. Before designing pages/visuals for a new report or doing a major visual overhaul, ask the user about the desired visual style (brand colors/theme, layout, audience, typography, label language) or offer to mirror an existing report in `app/reports/`.
+- **Never duplicate measures & minimize measure count:** Before adding ANY measure to `*.tmdl`, inspect all existing measures (`pbi pbip inspect <report>` and `definition/tables/*.tmdl`). If an existing measure already computes the same logic, reuse it — do NOT create a duplicate. Actively limit the total number of measures (compose over base measures, use `VAR`, Field Parameters, or Calculation Groups).
+- **Measure naming consistency:**
+  - **Existing report:** Strictly match the naming style already used in that report (prefixes/suffixes, language, casing, `displayFolder`, `formatString`).
+  - **New report:** Inspect existing reports in `app/reports/` and **ask the user** which naming style to adopt, citing concrete styles found in the repo (e.g. *"Czy przyjąć styl pisania miarek z raportu `<nazwa>`?"*) so the user can confirm or specify their own.
+- **Lessons learned → skill capture (major changes only):** After completing a report or a **major** model/report change, ask the user if they want to save the session's lessons learned into a project skill in `.agents/skills/`. Never ask after small, routine edits.
+
+## Technical TMDL & PBIR Rules
+
 - **TMDL indentation MUST use TAB characters (`\t`), NEVER spaces.** Space indentation breaks Power BI Desktop loading and fails `pbi pbip validate`.
 - **Keep `lineageTag` GUIDs stable** on existing tables, columns, measures, and relationships — never regenerate them unnecessarily, or existing report visuals will lose bindings.
 - **Star schema discipline:**

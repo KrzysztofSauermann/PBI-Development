@@ -61,3 +61,18 @@ All project skills live in `.agents/skills/` (discovered automatically by GitHub
 3. **Never commit secrets or real data:** `.env`, `*.dpapi`, `*token_cache*`, `logs/`, and `data/01_raw|02_staging|03_curated` must stay untracked (enforced by `.githooks/pre-commit`).
 4. **Polish data hygiene:** Expect `;` CSV separators, `,` decimal commas, `\xa0` non-breaking spaces, `PLN`/`zł`, `DD.MM.YYYY` dates, `utf-8-sig`/`cp1250`, and read leading-zero codes (NIP, PESEL, SKU, ZIP) as strings.
 5. **Actionable CLI output:** Whenever modifying `pbi` CLI, emit concrete human + agent messages (exact ID mappings `X → Y`, unmatched keys, missing drop-folder path, generated output paths) and keep `--json` structured output intact.
+
+## Critical Report Authoring Rules (MUST FOLLOW)
+
+1. **Always ask about visual style — UI & UX are top priority:**
+   - Visual quality, UI, and UX are **very important** in the company. Never guess or silently improvise visual design when building a new report or making major layout/visual changes.
+   - Before designing or editing report pages/visuals, **ask the user about the expected visual style** (color palette/brand theme, layout density, target audience, KPI/filter placement, label language, or reusing the visual style of an existing report in `app/reports/`).
+2. **No duplicate measures & minimize total measure count:**
+   - **Never write a new DAX measure if an existing measure in the report already performs the same calculation.** Always inspect all existing measures first (`pbi pbip inspect <report>` and `*.tmdl`) before creating any measure.
+   - **Keep the number of measures minimal.** Prefer reusing existing base measures, `VAR`, Field Parameters, or Calculation Groups over creating redundant/near-duplicate measures.
+3. **Measure naming conventions — match existing reports, or ask with examples for new reports:**
+   - **Existing report:** Always inspect existing measures in that report first and strictly match its **current naming standard** (language, prefixes/suffixes, casing, display folders, formatting).
+   - **New report:** Before writing measures, **ask the user which naming convention (and visual style) to adopt**. Scan existing reports under `app/reports/` and proactively propose concrete styles found in the repo — e.g. *"Czy przyjąć styl pisania miarek (i styl wizualny) z raportu `<nazwa>`?"* — so the user can confirm or specify a different standard.
+4. **Capture lessons learned as a skill after major milestones (NOT after small edits):**
+   - **After completing work on a report or finishing a major change / redesign**, ask the user: whether they want to save the lessons learned from this session (e.g. visual standards, DAX patterns, domain rules, data quirks) into a new or existing project skill under `.agents/skills/` for future reports.
+   - **Cadence rule:** Ask **only** after completing a report or a major change — **do NOT ask after every small operation, single measure edit, or minor bugfix**.

@@ -76,6 +76,15 @@ Keep application logic strictly separated from data files:
 8. **Polish data locale hygiene**: Explicitly check `;` delimiters, `,` decimal commas, `\xa0` non-breaking spaces, `PLN`/`zł`, `DD.MM.YYYY` dates, `cp1250`/`utf-8-sig`, and read leading-zero identifiers (NIP, SKU, ZIP) as strings.
 9. **Prefer extending over editing core**: Put report-specific logic in `app/reports/<name>/pipelines/transforms.py` and reusable components/commands in `app/extensions/`.
 
+## Critical Report Authoring Rules (MUST FOLLOW)
+
+1. **Always ask about visual style (UI & UX are top corporate priority):** Never improvise report aesthetics silently. Before building a new report or making major visual/layout changes, ask the user about the expected visual style (theme/colors, audience, layout density, KPI & slicer layout, label language) — and offer to reuse the style of an existing report from `app/reports/`.
+2. **No duplicate measures & keep measure count minimal:** Always inspect all existing measures first (`pbi pbip inspect <report>` / `*.tmdl`). **Never create a new measure if an existing measure already solves the same calculation**, and actively minimize the total number of measures (reuse base measures, `VAR`, Field Parameters / Calculation Groups instead of proliferating variants).
+3. **Measure naming conventions — match report standard or propose styles from other reports:**
+   - In an **existing report**, strictly follow its current measure naming convention (language, prefixes/suffixes, casing, display folders).
+   - In a **new report**, inspect other reports under `app/reports/` and **ask the user which naming style (and visual style) to adopt**, proposing concrete examples you observe in existing reports (e.g., *"Czy przyjąć styl pisania miarek z raportu `<nazwa>`?"*) so the user can confirm or define another style.
+4. **Save lessons learned as a skill after major milestones (not after small edits):** After finishing work on a report or completing a **major change**, ask the user whether to persist the lessons learned from the session into a project skill in `.agents/skills/` for future reports. **Do NOT ask after every small operation or minor edit.**
+
 ## Verification Checklist
 
 Before every local checkpoint commit:

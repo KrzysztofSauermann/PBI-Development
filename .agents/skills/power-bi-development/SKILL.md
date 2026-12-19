@@ -10,6 +10,22 @@ description: >-
 
 # Power BI Development
 
+## 0. Critical Report Authoring Rules (MUST FOLLOW)
+
+1. **Visual Style, UI & UX — Always Ask First:**
+   - UI and UX are **very important** in the company. Never guess or silently improvise report aesthetics.
+   - Before building a new report or making major visual/layout changes, **ask the user about the expected visual style** (colors/brand theme, target audience, layout density, KPI & filter placement, label language) and offer to reuse the visual style of an existing report in `app/reports/`.
+2. **Zero Duplicate Measures & Minimize Measure Count:**
+   - Always inspect all existing measures first (`pbi pbip inspect <report>` and `*.tmdl`) before writing any DAX.
+   - **Never write a new measure if an existing measure already performs the same calculation.**
+   - Actively **limit the total number of measures** in the semantic model — reuse base measures, `VAR`, Field Parameters, or Calculation Groups instead of multiplying near-duplicate measures.
+3. **Measure Naming Conventions:**
+   - **Existing report:** Strictly match the naming standard already used in that report (language, prefixes/suffixes, casing, `displayFolder`, `formatString`).
+   - **New report:** Inspect other reports under `app/reports/` and **ask the user which naming style (and visual style) to adopt**, proposing concrete styles observed in existing reports (e.g. *"Czy przyjąć styl pisania miarek z raportu `<nazwa>`?"*) so the user can confirm or propose another convention.
+4. **Capture Lessons Learned as a Skill (Major Changes Only):**
+   - After finishing work on a report or completing a **major change**, ask the user whether to save the lessons learned from the session into a new or existing skill under `.agents/skills/` for future reports.
+   - **Do NOT ask after every small operation or minor tweak** — only after completing a report or a major milestone.
+
 ## 1. Semantic Model (Star Schema)
 
 - **Separate facts and dimensions**: Prefix tables `fact_` (events/transactions, numeric measures, foreign keys) and `dim_` (attributes, slicers, descriptive labels). Avoid direct fact-to-fact relationships.
