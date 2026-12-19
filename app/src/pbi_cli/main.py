@@ -17,6 +17,7 @@ from pbi_cli.commands.init_report import init_report
 from pbi_cli.commands.inspect_cmd import inspect_file
 from pbi_cli.commands.join_cmd import join_files
 from pbi_cli.commands.list_cmd import list_items
+from pbi_cli.commands.pbip_cmd import pbip_app
 from pbi_cli.commands.profile_cmd import profile_data
 from pbi_cli.commands.run import run
 from pbi_cli.commands.schema_cmd import export_schema
@@ -65,6 +66,7 @@ def create_app() -> typer.Typer:
     app.add_typer(auth_app, name="auth")
     app.add_typer(db_app, name="db")
     app.add_typer(flow_app, name="flow")
+    app.add_typer(pbip_app, name="pbip")
     app.add_typer(sharepoint_app, name="sharepoint")
 
     discover_plugins(find_project_root(), app=app)

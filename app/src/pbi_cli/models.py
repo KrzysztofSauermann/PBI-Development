@@ -93,7 +93,7 @@ class CheckResult(BaseModel):
 
 class DatasetRunResult(BaseModel):
     name: str
-    status: Literal["ok", "failed", "dry_run"]
+    status: Literal["ok", "failed", "dry_run", "skipped"]
     rows_in: int = 0
     rows_out: int = 0
     columns: dict[str, str] = Field(default_factory=dict)
@@ -109,6 +109,6 @@ class PipelineRunResult(BaseModel):
     run_id: str
     started_at_utc: str
     finished_at_utc: str
-    status: Literal["ok", "failed", "dry_run"]
+    status: Literal["ok", "failed", "dry_run", "skipped"]
     params: dict[str, Any] = Field(default_factory=dict)
     datasets: list[DatasetRunResult] = Field(default_factory=list)

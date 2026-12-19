@@ -21,11 +21,13 @@ from pbi_cli.config import (
     discover_pipeline_paths,
     discover_recipe_paths,
     load_settings,
+    resolve_app_subdir,
     resolve_pipeline_path,
     resolve_recipe_path,
 )
 from pbi_cli.context import ConfigError
 from pbi_cli.io_utils import atomic_write_path, resolve_path
+from pbi_cli.pbip import validate_pbip
 from pbi_cli.runner import run_pipeline, validate_pipeline_file
 
 
@@ -204,9 +206,20 @@ def _execute_step(step: FlowStepSpec, project_root: Path) -> tuple[bool, str]:
         for p in paths:
             _, errs, _ = validate_pipeline_file(p, project_root)
             all_errors.extend(f"{p.name}: {e}" for e in errs)
+        pbip_count = 0
+        if not target:
+            reports_dir = resolve_app_subdir(project_root, "reports")
+            if reports_dir.is_dir():
+                for rep in sorted(reports_dir.iterdir()):
+                    pbip_dir = rep / "pbip"
+                    if pbip_dir.is_dir() and list(pbip_dir.glob("*.pbip")):
+                        pbip_count += 1
+                        p_errs, _ = validate_pbip(pbip_dir)
+                        all_errors.extend(f"pbip/{rep.name}: {e}" for e in p_errs)
         if all_errors:
             return False, "; ".join(all_errors[:5])
-        return True, f"Validated {len(paths)} pipeline(s)/recipe(s)"
+        extra_txt = f" + {pbip_count} .pbip project(s)" if pbip_count else ""
+        return True, f"Validated {len(paths)} pipeline(s)/recipe(s){extra_txt}"
 
     if step.type == "lint":
         extra = [str(a) for a in (opts.get("args") or ["."])]

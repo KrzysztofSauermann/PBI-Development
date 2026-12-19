@@ -12,10 +12,12 @@ from pbi_cli.config import (
     discover_recipe_paths,
     find_project_root,
     parse_param_overrides,
+    resolve_app_subdir,
     resolve_pipeline_path,
     resolve_recipe_path,
 )
 from pbi_cli.context import PbiCliError
+from pbi_cli.pbip import validate_pbip
 from pbi_cli.runner import validate_pipeline_file
 
 console = Console()
@@ -68,6 +70,24 @@ def validate(
             console.print(f"[green]OK[/green]   {label} ({path.relative_to(root)})")
         for warn in warnings:
             console.print(f"  [yellow]![/yellow] {warn}")
+
+    if all_pipelines:
+        reports_dir = resolve_app_subdir(root, "reports")
+        if reports_dir.is_dir():
+            for rep in sorted(reports_dir.iterdir()):
+                pbip_dir = rep / "pbip"
+                if pbip_dir.is_dir() and list(pbip_dir.glob("*.pbip")):
+                    p_errs, p_warns = validate_pbip(pbip_dir)
+                    rel_pbip = pbip_dir.relative_to(root)
+                    if p_errs:
+                        had_errors = True
+                        console.print(f"[red]FAIL[/red] pbip/{rep.name} ({rel_pbip})")
+                        for err in p_errs:
+                            console.print(f"  [red]✗[/red] {err}", soft_wrap=True)
+                    else:
+                        console.print(f"[green]OK[/green]   pbip/{rep.name} ({rel_pbip})")
+                    for warn in p_warns:
+                        console.print(f"  [yellow]![/yellow] {warn}", soft_wrap=True)
 
     if had_errors:
         raise typer.Exit(code=1)

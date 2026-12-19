@@ -1,0 +1,2 @@
+expression pDataRoot = "C:\repos\pbi-development\data\03_curated" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: f5e8aff6-901b-451e-8a38-364480c59dd8

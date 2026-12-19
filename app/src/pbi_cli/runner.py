@@ -176,6 +176,7 @@ def run_pipeline(
     param_overrides: dict[str, Any] | None = None,
     dry_run: bool = False,
     fail_fast: bool = False,
+    skip_missing: bool = False,
 ) -> PipelineRunResult:
     """Execute a pipeline YAML and write curated outputs plus `_manifest.json`."""
     discover_plugins(project_root)
@@ -204,6 +205,7 @@ def run_pipeline(
 
     results: list[DatasetRunResult] = []
     manifest_dirs: set[Path] = set()
+    skipped_datasets: set[str] = set()
     any_failed = False
 
     for ds in ordered:
@@ -222,6 +224,19 @@ def run_pipeline(
                     status="dry_run",
                     outputs=planned_outputs,
                     duration_ms=int((time.perf_counter() - t0) * 1000),
+                )
+            )
+            continue
+
+        skipped_deps = [dep for dep in ds.depends_on if dep in skipped_datasets]
+        if skipped_deps:
+            skipped_datasets.add(ds.name)
+            results.append(
+                DatasetRunResult(
+                    name=ds.name,
+                    status="skipped",
+                    duration_ms=int((time.perf_counter() - t0) * 1000),
+                    error=f"Pominięto — zależność została pominięta: {', '.join(skipped_deps)}",
                 )
             )
             continue
@@ -302,6 +317,33 @@ def run_pipeline(
                     audit=list(ctx.audit_log),
                 )
             )
+        except FileNotFoundError as exc:
+            if skip_missing:
+                skipped_datasets.add(ds.name)
+                results.append(
+                    DatasetRunResult(
+                        name=ds.name,
+                        status="skipped",
+                        duration_ms=int((time.perf_counter() - t0) * 1000),
+                        error=f"Pominięto (brak pliku): {exc}",
+                    )
+                )
+                continue
+            any_failed = True
+            results.append(
+                DatasetRunResult(
+                    name=ds.name,
+                    status="failed",
+                    rows_in=rows_in,
+                    rows_out=rows_out,
+                    duration_ms=int((time.perf_counter() - t0) * 1000),
+                    checks=check_results,
+                    audit=list(ctx.audit_log),
+                    error=str(exc),
+                )
+            )
+            if fail_fast:
+                break
         except Exception as exc:
             any_failed = True
             results.append(
@@ -319,7 +361,14 @@ def run_pipeline(
             if fail_fast:
                 break
 
-    status = "dry_run" if dry_run else ("failed" if any_failed else "ok")
+    if dry_run:
+        status = "dry_run"
+    elif any_failed:
+        status = "failed"
+    elif results and all(r.status == "skipped" for r in results):
+        status = "skipped"
+    else:
+        status = "ok"
     pipeline_result = PipelineRunResult(
         pipeline=spec.name,
         run_id=run_id,

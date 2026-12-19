@@ -45,6 +45,13 @@ def run(
     fail_fast: Annotated[
         bool, typer.Option("--fail-fast", help="Stop immediately on the first failing dataset.")
     ] = False,
+    skip_missing: Annotated[
+        bool,
+        typer.Option(
+            "--skip-missing",
+            help="Skip datasets whose input file has not been dropped locally yet (don't fail).",
+        ),
+    ] = False,
     json_output: Annotated[
         bool,
         typer.Option("--json", help="Emit machine-readable JSON summary (for agents/scripts)."),
@@ -83,6 +90,7 @@ def run(
                 param_overrides=overrides,
                 dry_run=dry_run,
                 fail_fast=fail_fast,
+                skip_missing=skip_missing,
             )
         except PbiCliError as exc:
             any_failed = True
@@ -102,9 +110,12 @@ def run(
                     break
             continue
 
-        title_style = "green" if result.status == "ok" else (
-            "cyan" if result.status == "dry_run" else "red"
-        )
+        title_style = {
+            "ok": "green",
+            "dry_run": "cyan",
+            "skipped": "yellow",
+            "failed": "red",
+        }[result.status]
         table = Table(
             title=f"[{title_style}]{result.pipeline}[/{title_style}] — "
             f"{result.status} (run_id: {result.run_id})"
@@ -117,11 +128,12 @@ def run(
         table.add_column("Outputs / Error", overflow="fold")
 
         for ds in result.datasets:
-            badge = (
-                "[green]ok[/green]"
-                if ds.status == "ok"
-                else ("[cyan]dry_run[/cyan]" if ds.status == "dry_run" else "[red]failed[/red]")
-            )
+            badge = {
+                "ok": "[green]ok[/green]",
+                "dry_run": "[cyan]dry_run[/cyan]",
+                "skipped": "[yellow]skipped[/yellow]",
+                "failed": "[red]failed[/red]",
+            }[ds.status]
             passed = sum(1 for c in ds.checks if c.passed)
             warned = sum(1 for c in ds.checks if not c.passed and c.severity == "warn")
             failed = sum(1 for c in ds.checks if not c.passed and c.severity == "error")
@@ -139,11 +151,17 @@ def run(
                     return raw_p
 
             detail = (
-                f"[red]{escape(ds.error)}[/red]"
-                if ds.error
-                else "\n".join(_short_path(p) for p in ds.outputs)
+                f"[yellow]{escape(ds.error)}[/yellow]"
+                if ds.status == "skipped" and ds.error
+                else (
+                    f"[red]{escape(ds.error)}[/red]"
+                    if ds.error
+                    else "\n".join(_short_path(p) for p in ds.outputs)
+                )
             )
-            rows_str = "-" if ds.status == "dry_run" else f"{ds.rows_in} → {ds.rows_out}"
+            rows_str = (
+                "-" if ds.status in {"dry_run", "skipped"} else f"{ds.rows_in} → {ds.rows_out}"
+            )
             table.add_row(ds.name, badge, rows_str, f"{ds.duration_ms} ms", check_summary, detail)
             if ds.status == "ok":
                 all_generated_files.extend(ds.outputs)

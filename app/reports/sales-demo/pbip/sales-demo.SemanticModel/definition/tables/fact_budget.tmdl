@@ -1,0 +1,45 @@
+table fact_budget
+	lineageTag: 4ea5f298-0053-45ef-9500-6bfe7b0e6bbf
+
+	column month_start
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 6da95a02-c5b3-4ec7-b39f-6cac5323a2b1
+		summarizeBy: none
+		sourceColumn: month_start
+
+	column category
+		dataType: string
+		lineageTag: cb60dc11-a56d-4ab5-8306-376327d31d8d
+		summarizeBy: none
+		sourceColumn: category
+
+	column budget_pln
+		dataType: int64
+		formatString: 0
+		lineageTag: fe1119ec-b896-4b06-942d-516b5931f67e
+		summarizeBy: none
+		sourceColumn: budget_pln
+
+	column _run_id
+		dataType: string
+		lineageTag: f73cf5ea-e3cf-47e0-a00c-ecb192304d12
+		summarizeBy: none
+		sourceColumn: _run_id
+
+	column _loaded_at_utc
+		dataType: string
+		lineageTag: ec3ba328-a5a1-4c82-8d2c-df52b1eb1120
+		summarizeBy: none
+		sourceColumn: _loaded_at_utc
+
+	partition fact_budget = m
+		mode: import
+		source =
+				let
+					Root = Text.TrimEnd(pDataRoot, "\"),
+					Source = Excel.Workbook(File.Contents(Root & "\sales-demo\fact_budget.xlsx"), null, true),
+					Tbl = Source{[Item = "fact_budget", Kind = "Table"]}[Data],
+					Typed = Table.TransformColumnTypes(Tbl, {{"month_start", type datetime}, {"category", type text}, {"budget_pln", Int64.Type}, {"_run_id", type text}, {"_loaded_at_utc", type text}})
+				in
+					Typed

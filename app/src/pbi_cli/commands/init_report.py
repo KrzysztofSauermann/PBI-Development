@@ -9,6 +9,7 @@ import typer
 from rich.console import Console
 
 from pbi_cli.config import find_project_root, resolve_app_subdir
+from pbi_cli.pbip import scaffold_pbip
 
 console = Console()
 
@@ -141,29 +142,34 @@ _README_TEMPLATE = """# {name}
 ## Informacje ogólne
 
 - **Właściciel:** TODO
-- **Harmonogram odświeżania:** TODO (np. Harmonogram zadań Windows)
+- **Harmonogram odświeżania:** TODO (np. Harmonogram zadań Windows lub lokalny `pbi run {name}`)
 - **Workspace Power BI:** TODO
-- **Plik raportu:** `pbix/{name}.pbix`
+- **Projekt roboczy dla agentów:** `pbip/{name}.pbip` (TMDL + PBIR)
+- **Finalny plik do publikacji / dystrybucji:** `pbix/{name}.pbix` (eksport z Power BI Desktop)
 
 ## Źródła danych
 
 | Dataset | Źródło | Częstotliwość | Uwagi |
 | :--- | :--- | :--- | :--- |
-| `main` | TODO | TODO | |
+| `main` | `data/01_raw/{name}/` | wg potrzeb | Bazy można też podpinać wprost w PBI |
 
-## Ziarno modelu i główne miary
+## Obieg pracy (agent + Power BI Desktop)
 
-- **Ziarno:** TODO
-- **Miary:** TODO
-
-## Uruchomienie lokalne (Windows / PowerShell)
-
-```powershell
-pbi validate {name}
-pbi run {name}
-# lub przez wrapper (z logiem do logs/):
-.\\app\\scripts\\run-pipeline.ps1 -Pipeline {name}
-```
+1. Wrzuć surowe pliki wejściowe do `data/01_raw/{name}/`.
+2. Uruchom przygotowanie danych:
+   ```powershell
+   pbi validate {name}
+   pbi run {name}
+   ```
+3. Podepnij wygenerowaną tabelę do modelu TMDL w `.pbip`:
+   ```powershell
+   pbi pbip add-table {name} data/03_curated/{name}/main.xlsx
+   pbi pbip validate {name}
+   ```
+4. Pozwól agentowi rozwijać miary DAX (`_Measures.tmdl`), relacje
+   (`relationships.tmdl`) oraz strony/wizualizacje (`*.Report/definition/pages/`).
+5. Otwórz `pbip/{name}.pbip` w **Power BI Desktop (Windows)** → **Odśwież**
+   → **Opublikuj** (albo *Plik → Zapisz jako → `.pbix`* do `pbix/`).
 """
 
 
@@ -257,9 +263,16 @@ def init_report(
         str,
         typer.Option(
             "--source",
-            help="Starter source template (for reports): local_file, sharepoint, or database.",
+            help="Starter source (reports): local_file (default), sharepoint, or database.",
         ),
     ] = "local_file",
+    with_pbip: Annotated[
+        bool,
+        typer.Option(
+            "--pbip/--no-pbip",
+            help="Scaffold a `.pbip` (TMDL + PBIR) Power BI Project for agent-assisted editing.",
+        ),
+    ] = True,
     force: Annotated[bool, typer.Option(help="Overwrite existing files if target exists.")] = False,
 ) -> None:
     """Scaffold a new report (`reports/<name>/`) or transform recipe (`recipes/<name>.yaml`)."""
@@ -309,6 +322,20 @@ def init_report(
     (report_dir / "pbix" / ".gitkeep").touch()
     (report_dir / "pipelines" / "sql" / ".gitkeep").touch()
 
+    raw_drop_dir = root / "data" / "01_raw" / name
+    raw_drop_dir.mkdir(parents=True, exist_ok=True)
+
+    pbip_file = None
+    if with_pbip:
+        template_dir = resolve_app_subdir(root, "templates") / "pbip-base"
+        pbip_file = scaffold_pbip(
+            report_dir / "pbip",
+            name,
+            data_root=str((root / "data" / "03_curated").resolve()),
+            template_dir=template_dir if template_dir.is_dir() else None,
+            force=force,
+        )
+
     (report_dir / "pipelines" / "main.yaml").write_text(
         _PIPELINE_TEMPLATES[source_type].format(name=name), encoding="utf-8"
     )
@@ -324,8 +351,16 @@ def init_report(
             encoding="utf-8",
         )
 
-    console.print(f"[green]Created report scaffold:[/green] {report_dir}")
-    console.print(f"Put your `.pbix` file in [cyan]reports/{name}/pbix/[/cyan].")
-    console.print(f"Next: edit [cyan]reports/{name}/pipelines/main.yaml[/cyan] and run:")
-    console.print(f"  pbi validate {name}")
-    console.print(f"  pbi run {name}")
+    console.print(f"[green]Utworzono nowy raport:[/green] {report_dir}", soft_wrap=True)
+    console.print(f"  • Folder na surowe pliki wejściowe: {raw_drop_dir}", soft_wrap=True)
+    if pbip_file:
+        console.print(f"  • Projekt Power BI dla agentów (TMDL+PBIR): {pbip_file}", soft_wrap=True)
+    console.print(
+        f"  • Folder na finalny eksport `.pbix`: {report_dir / 'pbix'}", soft_wrap=True
+    )
+    console.print("\nNastępne kroki:")
+    console.print(f"  1. Wrzuć pliki Excel/CSV do: {raw_drop_dir}", soft_wrap=True)
+    console.print(f"  2. pbi run {name}")
+    if pbip_file:
+        console.print(f"  3. pbi pbip add-table {name} data/03_curated/{name}/main.xlsx")
+        console.print(f"  4. pbi pbip validate {name}")

@@ -1,0 +1,38 @@
+table dim_product
+	lineageTag: 34bded17-bf1e-422b-b886-1ca2e1554a65
+
+	column sku
+		dataType: string
+		lineageTag: 0ae0fb94-5ebf-46cd-aaa1-7418114b41e5
+		summarizeBy: none
+		sourceColumn: sku
+
+	column product_name
+		dataType: string
+		lineageTag: 9c0e2694-0956-474f-b812-868909e25818
+		summarizeBy: none
+		sourceColumn: product_name
+
+	column category
+		dataType: string
+		lineageTag: e75f651c-75d6-4176-a085-3bd30d195053
+		summarizeBy: none
+		sourceColumn: category
+
+	column unit_cost_pln
+		dataType: int64
+		formatString: 0
+		lineageTag: 4160ce7a-0ad3-4f8f-919c-9a3d2690ab94
+		summarizeBy: none
+		sourceColumn: unit_cost_pln
+
+	partition dim_product = m
+		mode: import
+		source =
+				let
+					Root = Text.TrimEnd(pDataRoot, "\"),
+					Source = Excel.Workbook(File.Contents(Root & "\sales-demo\dim_product.xlsx"), null, true),
+					Tbl = Source{[Item = "dim_product", Kind = "Table"]}[Data],
+					Typed = Table.TransformColumnTypes(Tbl, {{"sku", type text}, {"product_name", type text}, {"category", type text}, {"unit_cost_pln", Int64.Type}})
+				in
+					Typed

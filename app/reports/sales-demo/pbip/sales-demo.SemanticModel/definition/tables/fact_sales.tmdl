@@ -1,0 +1,104 @@
+table fact_sales
+	lineageTag: 311bc7a5-781d-476e-bc99-26c0381d9add
+
+	column order_id
+		dataType: string
+		lineageTag: 68d98835-e9b3-4345-97e8-ffb2a406ec50
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column order_date
+		dataType: string
+		lineageTag: 52159a09-9a26-43b0-a96a-3aaca22bd9c6
+		summarizeBy: none
+		sourceColumn: order_date
+
+	column sku
+		dataType: int64
+		formatString: 0
+		lineageTag: b895db9c-1c1c-4356-ba90-5838a3bb5f05
+		summarizeBy: none
+		sourceColumn: sku
+
+	column customer_nip
+		dataType: int64
+		formatString: 0
+		lineageTag: d09fbc91-6b7d-4ba5-abb4-4af1a2be6b83
+		summarizeBy: none
+		sourceColumn: customer_nip
+
+	column quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: 08263f15-e188-4e24-96e5-b291c5277ae3
+		summarizeBy: none
+		sourceColumn: quantity
+
+	column net_amount_pln
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 407fe40a-7021-4d28-89fb-d6201dcae7ed
+		summarizeBy: none
+		sourceColumn: net_amount_pln
+
+	column country
+		dataType: string
+		lineageTag: 3eb10564-53ac-4441-879a-7bb49b2628ab
+		summarizeBy: none
+		sourceColumn: country
+
+	column source_file
+		dataType: string
+		lineageTag: a6f307a8-4866-46ea-a140-258b4eb849b8
+		summarizeBy: none
+		sourceColumn: source_file
+
+	column category
+		dataType: string
+		lineageTag: 77df01ed-64b3-4863-be62-cc300166cb77
+		summarizeBy: none
+		sourceColumn: category
+
+	column unit_cost_pln
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 5eb41e7c-4867-4f5b-9a4f-fb5e293a4e20
+		summarizeBy: none
+		sourceColumn: unit_cost_pln
+
+	column cogs_pln
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 731e2edf-de8f-4d3c-a34b-dc46854e5777
+		summarizeBy: none
+		sourceColumn: cogs_pln
+
+	column gross_margin_pln
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b136d6ff-4fa6-4b61-b1f5-5b8fd7010882
+		summarizeBy: none
+		sourceColumn: gross_margin_pln
+
+	column _run_id
+		dataType: string
+		lineageTag: 772ce82e-10c4-46f4-80ad-f2b19e5c0c44
+		summarizeBy: none
+		sourceColumn: _run_id
+
+	column _loaded_at_utc
+		dataType: string
+		lineageTag: 5af61c83-11ba-4ce5-89a5-ad79bcdbb61f
+		summarizeBy: none
+		sourceColumn: _loaded_at_utc
+
+	partition fact_sales = m
+		mode: import
+		source =
+				let
+					Root = Text.TrimEnd(pDataRoot, "\"),
+					Source = Csv.Document(File.Contents(Root & "\sales-demo\fact_sales.csv"), [Delimiter = ";", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = false]),
+					Typed = Table.TransformColumnTypes(Headers, {{"order_id", type text}, {"order_date", type text}, {"sku", Int64.Type}, {"customer_nip", Int64.Type}, {"quantity", Int64.Type}, {"net_amount_pln", type number}, {"country", type text}, {"source_file", type text}, {"category", type text}, {"unit_cost_pln", type number}, {"cogs_pln", type number}, {"gross_margin_pln", type number}, {"_run_id", type text}, {"_loaded_at_utc", type text}}, "en-US")
+				in
+					Typed
