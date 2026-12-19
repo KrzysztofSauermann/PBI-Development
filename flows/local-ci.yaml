@@ -1,0 +1,17 @@
+name: local-ci
+description: Local CI quality gate (validates YAML pipelines & recipes, runs ruff lint and pytest).
+
+steps:
+  - id: validate
+    name: Validate all pipelines and recipes
+    type: validate
+
+  - id: lint
+    name: Run ruff static checks
+    type: lint
+    args: ["."]
+
+  - id: tests
+    name: Run pytest suite
+    type: pytest
+    args: ["-q"]

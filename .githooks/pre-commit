@@ -1,0 +1,48 @@
+#!/usr/bin/env sh
+# Local pre-commit CI guard for pbi-development.
+# Enable once per clone: git config core.hooksPath .githooks
+
+set -eu
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# 1. Block accidental commits of secrets, token caches, or raw/curated data dumps
+for file in $staged; do
+  case "$file" in
+    .env|.env.*|*.dpapi|*.pem|*.key|*token_cache*)
+      if [ "$file" != ".env.example" ]; then
+        echo "BLOCKED: Sensitive file staged for commit: $file" >&2
+        exit 1
+      fi
+      ;;
+    data/01_raw/*|data/02_staging/*|data/03_curated/*)
+      case "$file" in
+        */.gitkeep) ;;
+        *)
+          echo "BLOCKED: Data layer file should not be committed: $file" >&2
+          exit 1
+          ;;
+      esac
+      ;;
+  esac
+done
+
+# 2. Pick project .venv executables (Windows Git Bash or macOS/Linux)
+if [ -x ".venv/Scripts/pbi.exe" ]; then
+  PBI=".venv/Scripts/pbi.exe"
+  RUFF=".venv/Scripts/ruff.exe"
+elif [ -x ".venv/bin/pbi" ]; then
+  PBI=".venv/bin/pbi"
+  RUFF=".venv/bin/ruff"
+else
+  echo "pre-commit: .venv not found — skipping pbi validate / ruff checks."
+  exit 0
+fi
+
+echo "pre-commit: running pbi validate --all..."
+"$PBI" validate --all
+
+if [ -x "$RUFF" ]; then
+  echo "pre-commit: running ruff check..."
+  "$RUFF" check .
+fi

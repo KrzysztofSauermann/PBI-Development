@@ -1,0 +1,77 @@
+name: join-csv-excel
+description: Join sales CSV with product Excel mapping, select chosen columns, and save to XLSX + SQLite.
+
+params:
+  input_file: samples/sales-demo/sales_*.csv
+  right_file: mappings/products_map.xlsx
+  how: left
+  output_dir: data/03_curated/join-csv-excel
+  output_stem: sales_with_products
+  output_file: data/03_curated/join-csv-excel/sales_with_products.xlsx
+  sqlite_file: data/02_staging/warehouse.sqlite
+
+source:
+  type: local_file
+  path: "{{input_file}}"
+  separator: ";"
+  encoding: utf-8-sig
+  as_strings: true
+  add_source_column: _source_file
+
+transforms:
+  - op: clean_columns
+  - op: trim
+  - op: filter
+    column: nr_zamowienia
+    operator: not_regex
+    value: "(?i)^(razem|suma|total)"
+  - op: filter
+    column: nr_zamowienia
+    operator: is_not_null
+  - op: deduplicate
+    subset: [nr_zamowienia, sku]
+  - op: clean_numbers
+    columns: [kwota_netto]
+    decimal_comma: true
+  - op: parse_dates
+    columns: [data_sprzedazy]
+    formats: ["%Y-%m-%d", "%d.%m.%Y"]
+  - op: cast
+    dtypes:
+      ilosc: int64
+
+  # Join CSV (left) with Excel workbook (right) selecting chosen columns and aliases
+  - op: join
+    how: "{{how}}"
+    from_file: "{{right_file}}"
+    sheet_name: Products
+    as_strings: true
+    left_on: [sku]
+    right_on: [vendor_code]
+    left_columns:
+      nr_zamowienia: order_id
+      data_sprzedazy: order_date
+      sku: vendor_sku
+      ilosc: quantity
+      kwota_netto: net_amount_pln
+    right_columns:
+      canonical_sku: canonical_sku
+      product_category: category
+    normalize_keys: true
+
+  - op: sort
+    by: [order_date, order_id]
+
+checks:
+  - rule: not_empty
+
+outputs:
+  - format: xlsx
+    path: "{{output_file}}"
+    sheet_name: merged
+    table_name: sales_with_products
+  - format: sqlite
+    path: "{{sqlite_file}}"
+    table: sales_with_products
+    if_exists: replace
+    indexes: [order_date, vendor_sku]

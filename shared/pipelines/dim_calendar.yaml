@@ -1,0 +1,35 @@
+name: shared/dim_calendar
+description: Shared Polish date dimension (2024-2027) with ISO weeks and public holidays.
+
+params:
+  start_date: "2024-01-01"
+  end_date: "2027-12-31"
+  fiscal_year_start_month: "1"
+
+datasets:
+  - name: dim_calendar
+    description: Contiguous date table; mark `date` as the Date Table in Power BI.
+    source:
+      type: calendar
+      start_date: "{{start_date}}"
+      end_date: "{{end_date}}"
+      locale: pl
+      holidays: pl
+      fiscal_year_start_month: "{{fiscal_year_start_month}}"
+
+    checks:
+      - rule: not_empty
+      - rule: no_nulls
+        columns: [date_key, date, year, month, is_working_day]
+      - rule: unique
+        columns: [date]
+
+    outputs:
+      - format: xlsx
+        path: data/03_curated/shared/dim_calendar.xlsx
+        sheet_name: dim_calendar
+        table_name: dim_calendar
+      - format: csv
+        path: data/03_curated/shared/dim_calendar.csv
+        separator: ";"
+        encoding: utf-8-sig

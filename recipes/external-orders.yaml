@@ -1,0 +1,195 @@
+name: external-orders
+description: Preprocess external partner Excel files with cascading ID remapping, rules, and quarantine.
+
+params:
+  input_file: samples/external-orders/raw_orders_2026_03.xlsx
+  output_dir: data/03_curated/external-orders
+  output_stem: orders_clean
+  output_file: data/03_curated/external-orders/orders_clean.xlsx
+  quarantine_file: data/02_staging/external-orders_unmapped_clients.xlsx
+
+source:
+  type: local_file
+  path: "{{input_file}}"
+  sheet_name: 0
+  skip_rows: 2
+  unmerge_cells: true
+  as_strings: true
+  add_source_column: _source_file
+
+transforms:
+  - op: clean_columns
+  - op: rename
+    mapping:
+      nr_zam: order_no
+      data: order_date
+      id_klienta_zewn: ext_client_id
+      nazwa_klienta: customer_name
+      miasto: city
+      kraj: country
+      kod_produktu: product_code
+      ilosc: quantity
+      wartosc_netto: net_amount
+  - op: trim
+  - op: filter
+    column: order_no
+    operator: not_regex
+    value: "(?i)^(suma|razem|total)"
+  - op: filter
+    column: order_no
+    operator: is_not_null
+
+  # Clean numbers & dates BEFORE multi-criteria rules so numeric/date rules work accurately
+  - op: clean_numbers
+    columns: [net_amount]
+    decimal_comma: true
+  - op: parse_dates
+    columns: [order_date]
+    formats: ["%Y-%m-%d", "%d.%m.%Y"]
+    excel_serial: true
+  - op: cast
+    dtypes:
+      quantity: int64
+
+  # Zero-pad vendor product code ("101" -> "00101") before lookup
+  - op: normalize_text
+    columns: [product_code]
+    case: upper
+    pad_left:
+      width: 5
+      char: "0"
+
+  # --- CASCADING CLIENT ID REMAPPING ---
+  # 1) Exact lookup by external client ID (case/whitespace insensitive)
+  - op: lookup
+    from_file: mappings/clients_map.xlsx
+    sheet_name: ByExternalId
+    left_on: [ext_client_id]
+    right_on: [ext_client_id]
+    columns:
+      canonical_client_id: client_id
+      client_group: client_group
+    normalize_keys: true
+    strip_accents: true
+    on_missing: null
+    match_column: _client_match
+    match_label: by_ext_id
+
+  # 2) Fallback lookup by (customer_name, city) for rows still missing client_id
+  - op: lookup
+    from_file: mappings/clients_map.xlsx
+    sheet_name: ByNameCity
+    left_on: [customer_name, city]
+    right_on: [customer_name, city]
+    columns:
+      canonical_client_id: client_id
+      client_group: client_group
+    normalize_keys: true
+    strip_accents: true
+    only_if_null: true
+    match_column: _client_match
+    match_label: by_name_city
+
+  # 3) Multi-criteria conditional ID replacement for remaining unmatched rows
+  - op: replace_when
+    target: client_id
+    only_if_null: true
+    rule_column: _client_match
+    rules:
+      - label: rule_vip_acme
+        when:
+          all:
+            - column: country
+              operator: ieq
+              value: PL
+            - column: customer_name
+              operator: icontains
+              value: acme
+            - column: net_amount
+              operator: gte
+              value: 10000
+        then: CLI-VIP-001
+      - label: rule_intl_temp
+        when:
+          all:
+            - column: country
+              operator: ine
+              value: PL
+            - column: ext_client_id
+              operator: istarts_with
+              value: TEMP-
+        then: CLI-INTL-POOL
+
+  # Fill client_group based on matched rule when still null
+  - op: replace_when
+    target: client_group
+    only_if_null: true
+    rules:
+      - label: vip_group
+        when:
+          column: client_id
+          operator: eq
+          value: CLI-VIP-001
+        then: VIP
+      - label: intl_group
+        when:
+          column: client_id
+          operator: eq
+          value: CLI-INTL-POOL
+        then: International
+
+  # --- PRODUCT CODE REMAPPING (in-place overwrite, keep original if unknown) ---
+  - op: lookup
+    from_file: mappings/products_map.xlsx
+    sheet_name: Products
+    left_on: [product_code]
+    right_on: [vendor_code]
+    columns:
+      canonical_sku: product_code
+      product_category: product_category
+    normalize_keys: true
+    on_missing: keep
+    match_column: _product_match
+    match_label: by_products_map
+
+  # --- EXPORT UNMAPPED CLIENTS FOR MANUAL REVIEW ---
+  - op: quarantine
+    when:
+      column: client_id
+      operator: is_null
+    output: "{{quarantine_file}}"
+    reason: Brak dopasowania client_id — dopisz do mappings/clients_map.xlsx
+    columns: [ext_client_id, customer_name, city, country]
+    deduplicate: true
+    drop_from_main: false
+
+  # --- DETERMINISTIC SURROGATE KEY ---
+  - op: surrogate_key
+    target: line_id
+    columns: [order_no, order_date, product_code]
+    prefix: "ORD_"
+    length: 12
+
+  - op: sort
+    by: [order_date, order_no]
+  - op: add_metadata
+
+checks:
+  - rule: not_empty
+  - rule: unique
+    columns: [line_id]
+  - rule: no_nulls
+    columns: [order_no, order_date, product_code, net_amount]
+  - rule: no_nulls
+    columns: [client_id]
+    severity: warn
+
+outputs:
+  - format: xlsx
+    path: "{{output_file}}"
+    sheet_name: orders
+    table_name: external_orders
+  - format: csv
+    path: "{{output_dir}}/{{output_stem}}.csv"
+    separator: ";"
+    encoding: utf-8-sig

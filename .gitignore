@@ -1,0 +1,42 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dpapi
+.pbi_token_cache*.json
+
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+*.swp
+~$*.xlsx
+~$*.xlsm
+~$*.xls
+~$*.docx
+
+# Local BI data layers (keep directory placeholders only; synthetic fixtures live in samples/)
+data/01_raw/*
+!data/01_raw/.gitkeep
+data/02_staging/*
+!data/02_staging/.gitkeep
+data/03_curated/*
+!data/03_curated/.gitkeep
+logs/
+
+# Power BI Desktop temporary files (pliki *.pbix są śledzone w Git jako binarne — zob. .gitattributes)
+**/.pbi/localSettings.json
+**/.pbi/cache.abf

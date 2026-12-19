@@ -1,0 +1,247 @@
+{
+  "$defs": {
+    "CheckSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string",
+          "enum": [
+            "accepted_values",
+            "min_rows",
+            "no_nulls",
+            "not_empty",
+            "required_columns",
+            "unique",
+            "valid_nip",
+            "value_range"
+          ],
+          "markdownDescription": "Registered options:\n- `accepted_values` — Assert every value in `column` belongs to `values`.\n- `min_rows` — Assert the dataset contains at least `value` rows.\n- `no_nulls` — Assert none of the listed columns contain null values.\n- `not_empty` — Assert the dataset contains at least one row.\n- `required_columns` — Assert all listed columns exist in the dataset.\n- `unique` — Assert rows are unique across the listed key `columns`.\n- `valid_nip` — Validate 10-digit Polish NIP checksums in `column`.\n- `value_range` — Assert non-null numeric/date values in `column` lie within `[min, max]`."
+        },
+        "severity": {
+          "default": "error",
+          "enum": [
+            "error",
+            "warn"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule"
+      ],
+      "title": "CheckSpec",
+      "type": "object"
+    },
+    "DatasetSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceSpec"
+        },
+        "transforms": {
+          "items": {
+            "$ref": "#/$defs/TransformSpec"
+          },
+          "title": "Transforms",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CheckSpec"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/OutputSpec"
+          },
+          "title": "Outputs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "source"
+      ],
+      "title": "DatasetSpec",
+      "type": "object"
+    },
+    "OutputSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "format": {
+          "default": "xlsx",
+          "title": "Format",
+          "type": "string",
+          "enum": [
+            "csv",
+            "json",
+            "parquet",
+            "sqlite",
+            "xlsx"
+          ],
+          "markdownDescription": "Registered options:\n- `csv` — Write a CSV file (defaults to UTF-8 with BOM for clean Excel opening).\n- `json` — Write JSON array (or newline-delimited JSON when `lines: true`).\n- `parquet` — Write a Parquet file (default Power BI format; uses Snappy compression).\n- `sqlite` — Write a table into a portable single-file SQLite database (no DB server required).\n- `xlsx` — Write a formatted Excel workbook (optionally wrapped in a named Excel Table)."
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "OutputSpec",
+      "type": "object"
+    },
+    "SourceSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "type": {
+          "title": "Type",
+          "type": "string",
+          "enum": [
+            "calendar",
+            "database",
+            "local_file",
+            "sharepoint"
+          ],
+          "markdownDescription": "Registered options:\n- `calendar` — Generate a Power BI-ready `dim_calendar` table with optional Polish holidays.\n- `database` — Execute a SQL query against SQLite (built-in) or any SQLAlchemy database.\n- `local_file` — Read CSV, Excel (.xlsx/.xlsm), Parquet, or JSON from a path or glob pattern.\n- `sharepoint` — Read files or lists from SharePoint Online via synced folder or Microsoft Graph API."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SourceSpec",
+      "type": "object"
+    },
+    "TransformSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "op": {
+          "title": "Op",
+          "type": "string",
+          "enum": [
+            "add_metadata",
+            "aggregate",
+            "cast",
+            "clean_columns",
+            "clean_numbers",
+            "deduplicate",
+            "derive",
+            "drop",
+            "fill_nulls",
+            "filter",
+            "join",
+            "lookup",
+            "map_values",
+            "normalize_nip",
+            "normalize_text",
+            "parse_dates",
+            "python",
+            "quarantine",
+            "rename",
+            "replace_text",
+            "replace_when",
+            "select",
+            "sort",
+            "split_column",
+            "surrogate_key",
+            "trim",
+            "unpivot"
+          ],
+          "markdownDescription": "Registered options:\n- `add_metadata` — Append standard ETL audit columns (`_run_id`, `_loaded_at_utc`) and optional constants.\n- `aggregate` — Group rows by `group_by` and apply standard BI aggregations (sum, mean, count, ...).\n- `cast` — Cast columns to explicit Polars dtypes (e.g. int64, float64, string, bool, date).\n- `clean_columns` — Normalize column names to ASCII snake_case (transliterating Polish letters).\n- `clean_numbers` — Strip spaces/currency symbols, normalize Polish decimal commas, and cast to number.\n- `deduplicate` — Remove duplicate rows globally or across `subset` columns.\n- `derive` — Create a column via safe declarative expressions (literal, concat, math, coalesce, ...).\n- `drop` — Drop the listed `columns`.\n- `fill_nulls` — Fill null values via explicit per-column `values` or `strategy` (forward/backward).\n- `filter` — Filter rows using safe comparison operators (eq, ne, gt, gte, lt, lte, in, not_in, ...).\n- `join` — Join current dataset with an Excel/CSV/Parquet file, dataset, or SQL database.\n- `lookup` — Map or replace IDs/attributes from a reference Excel/CSV file, dataset, or SQL database.\n- `map_values` — Map values in `column` using `mapping` (optionally writing to `target_column`).\n- `normalize_nip` — Strip spaces, dashes, and an optional leading `PL` prefix from a Polish NIP column.\n- `normalize_text` — Normalize text/ID columns (case, Polish accents, spaces, regex strip, zero-padding).\n- `parse_dates` — Parse date columns using ordered format patterns (and optional Excel serial numbers).\n- `python` — Execute a custom Python function `(df, ctx, **kwargs) -> pl.DataFrame`.\n- `quarantine` — Export matching problematic/unmapped rows to a sidecar file (optionally drop or fail).\n- `rename` — Rename columns according to `mapping` ({old: new}).\n- `replace_text` — Apply literal or regex text replacements across one or more columns.\n- `replace_when` — Conditionally replace or assign column/ID values using ordered multi-criteria rules.\n- `select` — Keep only the listed `columns` in the given order.\n- `sort` — Sort rows by one or more columns.\n- `split_column` — Split a string column by `separator` into named output columns.\n- `surrogate_key` — Generate a deterministic SHA-256 surrogate key from business key `columns`.\n- `trim` — Strip whitespace and non-breaking spaces from string columns.\n- `unpivot` — Convert wide crosstab columns into tall key/value rows."
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "title": "TransformSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "report": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Report"
+    },
+    "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+    },
+    "datasets": {
+      "items": {
+        "$ref": "#/$defs/DatasetSpec"
+      },
+      "title": "Datasets",
+      "type": "array"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceSpec"
+    },
+    "transforms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TransformSpec"
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CheckSpec"
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputSpec"
+      }
+    },
+    "dataset_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "pbi-development Pipeline / Recipe",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

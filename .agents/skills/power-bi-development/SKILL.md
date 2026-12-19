@@ -1,0 +1,78 @@
+---
+name: power-bi-development
+description: >-
+  Best practices for Power BI semantic modeling, DAX measures, Power Query M,
+  PBIP/TMDL/PBIR Git workflows, VertiPaq performance, and connecting reports to
+  curated Parquet/CSV/Excel/SQL datasets. Use whenever the user asks about
+  Power BI, raporty, DAX, miary, model danych, star schema, Power Query, M code,
+  PBIP, TMDL, PBIX, odświeżanie, or semantic model optimization.
+---
+
+# Power BI Development
+
+## 1. Semantic Model (Star Schema)
+
+- **Separate facts and dimensions**: Prefix tables `fact_` (events/transactions, numeric measures, foreign keys) and `dim_` (attributes, slicers, descriptive labels). Avoid direct fact-to-fact relationships.
+- **Explicit grain**: Document what one row of every `fact_` table represents in `reports/<name>/README.md`.
+- **Relationships**:
+  - Prefer **one-to-many (`1:*`)** with **single-direction** cross-filtering (`dim` -> `fact`).
+  - Avoid bi-directional relationships by default; enable per-measure via `CROSSFILTER` only when mathematically required.
+  - Hide foreign key columns (`*_id`, `*_key`) on `fact_` tables from Report View.
+- **Date table**: Always disable *Auto Date/Time* in Power BI Desktop. Connect to the shared `dim_calendar`, mark it as the official Date Table (`date` column, contiguous, no blanks), and use `USERELATIONSHIP` for inactive role-playing dates (e.g. `ship_date`, `due_date`).
+
+## 2. DAX Standards
+
+- **Explicit measures only**: Never rely on implicit numeric aggregations dragged into visuals. Place measures in a dedicated `_Measures` display table organized into **Display Folders** (e.g. `Sales`, `Sales\YoY`, `Budget`).
+- **Safe division & blanks**: Always use `DIVIDE(numerator, denominator, BLANK())` instead of `/`. Use `COALESCE` only when displaying `0` is semantically intended (avoid returning `0` on empty future dates inside matrix visuals unless desired).
+- **Readability & caching**: Use `VAR ... RETURN` to store intermediate results and avoid repeated sub-expressions. Note that `VAR` is evaluated in the *outer* filter context where it is defined, not inside a later `CALCULATE`.
+- **Filter hygiene**:
+  - Filter **columns**, not entire tables (`CALCULATE([Sales], dim_product[category] = "A")`, not `FILTER(dim_product, ...)`).
+  - Use `KEEPFILTERS` when adding a filter that should intersect existing slicer selections instead of overwriting them.
+  - Use `REMOVEFILTERS` instead of `ALL` when clearing filters inside `CALCULATE`.
+- **Formatting**: Format every measure explicitly (`#,##0.00`, `0.0%`, `#,##0`) and follow `snake_case` or clear business labels consistently per model.
+
+## 3. Power Query (M) & Curated Inputs
+
+- **Parameterize paths & environments**: Create Power Query parameters `pDataRoot` (local folder, SharePoint URL, or ADLS URL) and `pEnvironment` (`dev`/`prod`). Never hardcode `C:\Users\...\Desktop\...`.
+- **Consume `data/03_curated/` (defaults: `xlsx` and `csv`)**:
+  - For Excel outputs (default for `dim_*` and small/medium `fact_*`), always bind to named `Table` objects (`[Item="tbl_...", Kind="Table"]`), not sheet coordinates (`Sheet1`).
+  - For CSV outputs (`;`, `utf-8-sig`, default for larger `fact_*`), pass `Encoding = 65001`, `PromoteAllScalars = false` (preserves leading zeros like SKU/NIP), and `Table.TransformColumnTypes(..., "en-US")` because Polars writes `.` as the decimal point.
+  - `Parquet.Document(File.Contents(...))` remains available optionally for very large tables (>200k rows).
+  - When connecting directly to SharePoint in Power BI Service (without `local_sync`), use `SharePoint.Contents` (not `SharePoint.Files`) so Power Query navigates directly to the target folder instead of listing the entire site.
+- **Query folding (PostgreSQL)**: When reading PostgreSQL views directly (`PostgreSQL.Database(pPgServer, pPgDatabase)`), keep folding-compatible steps (filter, select, rename, group, join) *before* any non-folding step (custom M function, `Table.Buffer`, index column).
+- **Push brittle prep to `pbi` CLI**: Unmerging Excel cells, normalizing messy Polish numbers, and stitching heterogeneous exports belong in `pbi` pipelines rather than fragile M steps.
+
+## 4. `.pbix` Git Workflow (and Optional Future PBIP)
+
+- Store each report's `.pbix` under `reports/<name>/pbix/<name>.pbix`. `.gitattributes` marks `*.pbix` as `binary` so Git never corrupts or attempts text merges.
+- Because `.pbix` cannot be merged line-by-line, only **one person** should edit a given `.pbix` at a time. Run `git pull` before opening a report and write clear commit messages summarizing changes (model, measures, visuals).
+- Keep `data/` outputs out of Git (`.gitignore`); only version `.pbix`, YAML pipelines, SQL, `transforms.py`, and synthetic `samples/`.
+- If the team later adopts **Power BI Project (`.pbip` + TMDL/PBIR)** for granular diffs, `**/.pbi/localSettings.json` and `**/.pbi/cache.abf` are already gitignored.
+
+## 5. Swapping Data Sources & Filters Without Rebuilding Reports
+
+When business requirements frequently swap input files, companies, date windows, or inclusion/exclusion filters:
+1. **Parameterize data sources & scope in Power Query**:
+   - Define Power Query Parameters: `pDataRoot` (folder path), `pEnvironment` (`dev`/`prod`), `pStartDate` (date), `pCompany` (text).
+   - Swap source environments cleanly via *Transform data → Data source settings → Change Source* or by changing `pDataRoot` / `pStartDate` once — never hardcode local user paths in 15 separate queries.
+2. **Table-driven filters (zero `.pbix` edits!)**:
+   - Store active filter lists (e.g. allowed cost centers, excluded test accounts, selected SKUs) in `mappings/filters.xlsx`.
+   - **Preferred (in `pbi` CLI before Power BI loads):** use `op: join` with `how: semi` (keep only rows listed in `filters.xlsx`) or `how: anti` (exclude rows listed in `filters.xlsx`), OR pass `--param min_date=2026-01-01` to `pbi run`/`pbi transform`. Re-running `pbi` updates the curated Excel/CSV inputs and Power BI refreshes cleanly with zero manual edits to `.pbix`.
+   - **Alternative (inside Power Query):** load `cfg_filters` as a staging query (uncheck *Enable load*) and filter fact tables via `Table.SelectRows(..., each List.Contains(AllowedIds, [id]))` (see [m-and-dax-patterns.md](./references/m-and-dax-patterns.md)).
+3. **Interactive / report-level filter switching**:
+   - Use **Field Parameters** (swap displayed metrics/dimensions dynamically without duplicating visuals) and **Disconnected Slicer / Parameter tables** + `SWITCH(SELECTEDVALUE(...), ...)` for scenario/currency/filter-mode toggles.
+   - In Power BI Service, pass dynamic report filters via URL query strings (`?filter=dim_client/region eq 'PL' and dim_calendar/year eq 2026`).
+4. **`.pbix` vs `.pbip` boundary for automated filter edits**:
+   - Do **not** try to patch visual/page/report-level filters inside a binary `.pbix` by editing its internal ZIP archive — that risks corrupting the file or breaking Power BI Desktop's checksums.
+   - Use table-driven filters + Power Query parameters for `.pbix`. Only migrate a report to `.pbip` (PBIR JSON + TMDL) if you specifically need CLI/Git automation to edit visual-level filter JSON directly.
+
+## 6. Performance Checklist (VertiPaq)
+
+- Remove unused columns and high-cardinality text columns (GUIDs, URLs, timestamps with milliseconds) before loading.
+- Split `DateTime` columns into separate `Date` and `Time` columns whenever time-of-day is needed.
+- Use `Currency` (Fixed Decimal) for monetary columns rather than floating point where precision and compression matter.
+- Check refresh impact before turning on `Include in report refresh` for static lookup tables.
+
+## 7. Reference Snippets
+
+Read [m-and-dax-patterns.md](./references/m-and-dax-patterns.md) when you need ready-to-paste parameterized Power Query M loaders or standard DAX measure templates (YoY, MoM, YTD, Budget Variance).

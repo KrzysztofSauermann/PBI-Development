@@ -1,0 +1,78 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pbi-development"
+version = "0.1.0"
+description = "Extensible CLI and workspace toolkit for Power BI data preparation and report automation."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "openpyxl>=3.1.5",
+    "polars>=1.20.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "python-dotenv>=1.0.1",
+    "pyyaml>=6.0.2",
+    "rich>=13.9.0",
+    "typer>=0.15.0",
+    "xlsxwriter>=3.2.0",
+]
+
+[project.optional-dependencies]
+sharepoint = [
+    "httpx>=0.28.0",
+    "msal>=1.31.0",
+]
+db = [
+    "sqlalchemy>=2.0.36",
+]
+mssql = [
+    "pyodbc>=5.2.0",
+    "sqlalchemy>=2.0.36",
+]
+postgres = [
+    "psycopg[binary]>=3.2.0",
+    "sqlalchemy>=2.0.36",
+]
+duckdb = [
+    "duckdb>=1.1.0",
+]
+fastexcel = [
+    "fastexcel>=0.12.0",
+]
+pandas = [
+    "pandas>=2.2.3",
+    "pyarrow>=18.0.0",
+]
+pbi = [
+    "httpx>=0.28.0",
+    "msal>=1.31.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.9.0",
+]
+all = [
+    "pbi-development[db,dev,duckdb,fastexcel,pandas,pbi,sharepoint]",
+]
+
+[project.scripts]
+pbi = "pbi_cli.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pbi_cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "extensions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["B008"]

@@ -1,0 +1,167 @@
+name: sales-demo
+description: End-to-end demo combining SQLite catalog, messy Polish CSVs, and a crosstab Excel budget.
+report: sales-demo
+
+datasets:
+  - name: dim_product
+    description: Active product catalog pulled from SQLite via parameterized SQL.
+    source:
+      type: database
+      connection: "${DB_MAIN_URL:-sqlite:///samples/sales-demo/catalog.sqlite}"
+      query_file: sql/products.sql
+      params:
+        is_active: 1
+
+    transforms:
+      - op: clean_columns
+      - op: cast
+        dtypes:
+          sku: string
+          unit_cost_pln: float64
+
+    checks:
+      - rule: not_empty
+      - rule: unique
+        columns: [sku]
+      - rule: no_nulls
+        columns: [sku, product_name, category]
+
+    outputs:
+      - format: xlsx
+        path: data/03_curated/sales-demo/dim_product.xlsx
+        sheet_name: dim_product
+        table_name: dim_product
+      - format: csv
+        path: data/03_curated/sales-demo/dim_product.csv
+        separator: ";"
+        encoding: utf-8-sig
+
+  - name: fact_sales
+    description: Monthly Polish CSV sales combined, deduplicated, cleaned, and enriched with catalog cost.
+    depends_on: [dim_product]
+    source:
+      type: local_file
+      path: samples/sales-demo/sales_*.csv
+      separator: ";"
+      encoding: utf-8-sig
+      as_strings: true
+      add_source_column: _source_file
+
+    transforms:
+      - op: clean_columns
+      - op: rename
+        mapping:
+          nr_zamowienia: order_id
+          data_sprzedazy: order_date
+          nip_klienta: customer_nip
+          ilosc: quantity
+          kwota_netto: net_amount_pln
+          kraj: country
+      - op: trim
+      - op: filter
+        column: order_id
+        operator: not_regex
+        value: "(?i)^(razem|suma|total)"
+      - op: filter
+        column: order_id
+        operator: is_not_null
+      - op: deduplicate
+        subset: [order_id, sku]
+      - op: normalize_nip
+        column: customer_nip
+      - op: parse_dates
+        columns: [order_date]
+        formats: ["%Y-%m-%d", "%d.%m.%Y"]
+      - op: clean_numbers
+        columns: [net_amount_pln]
+        decimal_comma: true
+      - op: cast
+        dtypes:
+          quantity: int64
+          sku: string
+      - op: python
+        module: transforms.py
+        function: enrich_sales
+      - op: sort
+        by: [order_date, order_id]
+      - op: add_metadata
+
+    checks:
+      - rule: not_empty
+      - rule: required_columns
+        columns: [order_id, order_date, sku, category, quantity, net_amount_pln, gross_margin_pln]
+      - rule: unique
+        columns: [order_id, sku]
+      - rule: no_nulls
+        columns: [order_id, order_date, sku, category, net_amount_pln]
+      - rule: valid_nip
+        column: customer_nip
+      - rule: value_range
+        column: quantity
+        min: 1
+
+    outputs:
+      - format: csv
+        path: data/03_curated/sales-demo/fact_sales.csv
+        separator: ";"
+        encoding: utf-8-sig
+      - format: xlsx
+        path: data/03_curated/sales-demo/fact_sales.xlsx
+        sheet_name: fact_sales
+        table_name: fact_sales
+
+  - name: fact_budget
+    description: Monthly budget unpivoted from a messy Excel sheet with merged title and subtotal row.
+    source:
+      type: local_file
+      path: samples/sales-demo/budget_2026.xlsx
+      sheet_name: Budget
+      skip_rows: 2
+      unmerge_cells: true
+      as_strings: true
+
+    transforms:
+      - op: clean_columns
+      - op: rename
+        mapping:
+          kategoria: category
+      - op: trim
+      - op: filter
+        column: category
+        operator: not_in
+        value: ["Suma", "Razem", "Total"]
+      - op: unpivot
+        index: [category]
+        variable_name: month_label
+        value_name: budget_pln
+      - op: clean_numbers
+        columns: [budget_pln]
+        decimal_comma: true
+      - op: python
+        module: transforms.py
+        function: month_label_to_date
+      - op: select
+        columns: [month_start, category, budget_pln]
+      - op: sort
+        by: [month_start, category]
+      - op: add_metadata
+
+    checks:
+      - rule: not_empty
+      - rule: unique
+        columns: [month_start, category]
+      - rule: no_nulls
+        columns: [month_start, category, budget_pln]
+      - rule: accepted_values
+        column: category
+        values: [Hardware, Software, Services]
+
+    outputs:
+      - format: xlsx
+        path: data/03_curated/sales-demo/fact_budget.xlsx
+        sheet_name: fact_budget
+        table_name: fact_budget
+      - format: csv
+        path: data/03_curated/sales-demo/fact_budget.csv
+        separator: ";"
+        encoding: utf-8-sig

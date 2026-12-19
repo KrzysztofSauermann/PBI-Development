@@ -1,0 +1,331 @@
+"""`pbi init` — scaffold a new Power BI report folder and starter pipeline."""
+
+from __future__ import annotations
+
+import re
+from typing import Annotated
+
+import typer
+from rich.console import Console
+
+from pbi_cli.config import find_project_root
+
+console = Console()
+
+_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-_]{0,63}$")
+
+_PIPELINE_TEMPLATES = {
+    "local_file": """name: {name}
+description: Data preparation pipeline for the {name} Power BI report.
+report: {name}
+
+params:
+  input_glob: data/01_raw/{name}/*.xlsx
+
+datasets:
+  - name: main
+    description: Replace with your fact_* or dim_* table definition.
+    source:
+      type: local_file
+      path: "{{{{input_glob}}}}"
+      # sheet_name: 0
+      # table_name: tbl_data
+      # skip_rows: 0
+      # unmerge_cells: false
+      as_strings: true
+      add_source_column: _source_file
+
+    transforms:
+      - op: clean_columns
+      - op: trim
+      # - op: python
+      #   module: transforms.py
+      #   function: transform_main
+      - op: add_metadata
+
+    checks:
+      - rule: not_empty
+
+    outputs:
+      - format: xlsx
+        path: data/03_curated/{name}/main.xlsx
+        sheet_name: main
+        table_name: main
+      # - format: csv
+      #   path: data/03_curated/{name}/main.csv
+      #   separator: ";"
+      #   encoding: utf-8-sig
+      # - format: parquet
+      #   path: data/03_curated/{name}/main.parquet
+""",
+    "sharepoint": """name: {name}
+description: SharePoint (local OneDrive sync) pipeline for the {name} Power BI report.
+report: {name}
+
+datasets:
+  - name: main
+    source:
+      type: sharepoint
+      auth: local_sync   # Uses SHAREPOINT_SYNC_DIR from .env (Graph API also supported later)
+      remote_path: 00_inbox/{name}
+      pattern: "*.xlsx"
+      as_strings: true
+      add_source_column: _source_file
+
+    transforms:
+      - op: clean_columns
+      - op: trim
+      - op: add_metadata
+
+    checks:
+      - rule: not_empty
+
+    outputs:
+      - format: xlsx
+        path: data/03_curated/{name}/main.xlsx
+        sheet_name: main
+        table_name: main
+      # - format: csv
+      #   path: data/03_curated/{name}/main.csv
+      #   separator: ";"
+      #   encoding: utf-8-sig
+""",
+    "database": """name: {name}
+description: PostgreSQL-backed pipeline for the {name} Power BI report.
+report: {name}
+
+datasets:
+  - name: main
+    source:
+      type: database
+      connection_env: DB_POSTGRES_URL
+      query_file: sql/main.sql
+      # params:
+      #   from_date: "2026-01-01"
+
+    transforms:
+      - op: clean_columns
+      - op: add_metadata
+
+    checks:
+      - rule: not_empty
+
+    outputs:
+      - format: csv
+        path: data/03_curated/{name}/main.csv
+        separator: ";"
+        encoding: utf-8-sig
+      # - format: xlsx
+      #   path: data/03_curated/{name}/main.xlsx
+      #   sheet_name: main
+      #   table_name: main
+""",
+}
+
+_TRANSFORMS_TEMPLATE = '''"""Custom Polars transforms for the `{name}` pipeline."""
+
+from __future__ import annotations
+
+import polars as pl
+
+from pbi_cli.runner import RunContext
+
+
+def transform_main(df: pl.DataFrame, ctx: RunContext) -> pl.DataFrame:
+    """Example custom hook referenced from `pipelines/main.yaml`."""
+    return df
+'''
+
+_README_TEMPLATE = """# {name}
+
+## Informacje ogólne
+
+- **Właściciel:** TODO
+- **Harmonogram odświeżania:** TODO (np. Harmonogram zadań Windows)
+- **Workspace Power BI:** TODO
+- **Plik raportu:** `pbix/{name}.pbix`
+
+## Źródła danych
+
+| Dataset | Źródło | Częstotliwość | Uwagi |
+| :--- | :--- | :--- | :--- |
+| `main` | TODO | TODO | |
+
+## Ziarno modelu i główne miary
+
+- **Ziarno:** TODO
+- **Miary:** TODO
+
+## Uruchomienie lokalne (Windows / PowerShell)
+
+```powershell
+pbi validate {name}
+pbi run {name}
+# lub przez wrapper (z logiem do logs/):
+.\\scripts\\run-pipeline.ps1 -Pipeline {name}
+```
+"""
+
+
+_RECIPE_TEMPLATE = """name: {name}
+description: Preprocessing recipe for external Excel/CSV files (`pbi transform`).
+
+params:
+  input_file: data/01_raw/{name}/input.xlsx
+  output_dir: data/03_curated/{name}
+  output_stem: "{name}_clean"
+  output_file: data/03_curated/{name}/{name}_clean.xlsx
+
+source:
+  type: local_file
+  path: "{{{{input_file}}}}"
+  # sheet_name: 0
+  # skip_rows: 0
+  # unmerge_cells: false
+  as_strings: true
+  add_source_column: _source_file
+
+transforms:
+  - op: clean_columns
+  - op: trim
+  # 1. Normalize keys before lookup
+  # - op: normalize_text
+  #   columns: [external_id]
+  #   case: upper
+  #   strip_accents: true
+
+  # 2. Remap ID from Excel mapping workbook (or PostgreSQL via `from_database`)
+  # - op: lookup
+  #   from_file: mappings/{name}_map.xlsx
+  #   left_on: [external_id]
+  #   right_on: [external_id]
+  #   value_column: canonical_id
+  #   target_column: client_id
+  #   normalize_keys: true
+  #   strip_accents: true
+  #   on_missing: null
+  #   match_column: _id_match
+  #   match_label: by_mapping_file
+
+  # 3. Multi-criteria conditional fallback rules
+  # - op: replace_when
+  #   target: client_id
+  #   only_if_null: true
+  #   rule_column: _id_match
+  #   rules:
+  #     - label: vip_rule
+  #       when:
+  #         all:
+  #           - column: country
+  #             operator: ieq
+  #             value: PL
+  #           - column: customer_name
+  #             operator: icontains
+  #             value: acme
+  #       then: CLI-VIP-001
+
+  # 4. Export unmapped rows so missing IDs can be added to the mapping workbook
+  # - op: quarantine
+  #   when:
+  #     column: client_id
+  #     operator: is_null
+  #   output: data/02_staging/{name}_unmapped.xlsx
+  #   reason: Brak dopasowania ID
+  #   deduplicate: true
+  #   drop_from_main: false
+
+  - op: add_metadata
+
+checks:
+  - rule: not_empty
+
+outputs:
+  - format: xlsx
+    path: "{{{{output_file}}}}"
+    sheet_name: data
+    table_name: "{name}"
+"""
+
+
+def init_report(
+    name: Annotated[str, typer.Argument(help="Report or recipe slug, e.g. `vendor-orders`.")],
+    kind: Annotated[
+        str,
+        typer.Option("--type", "-t", help="Scaffold type: report (default) or recipe."),
+    ] = "report",
+    source_type: Annotated[
+        str,
+        typer.Option(
+            "--source",
+            help="Starter source template (for reports): local_file, sharepoint, or database.",
+        ),
+    ] = "local_file",
+    force: Annotated[bool, typer.Option(help="Overwrite existing files if target exists.")] = False,
+) -> None:
+    """Scaffold a new report (`reports/<name>/`) or transform recipe (`recipes/<name>.yaml`)."""
+    if not _NAME_RE.fullmatch(name):
+        console.print(
+            "[red]Invalid name.[/red] Use lowercase letters, digits, '-' or '_' "
+            "(starting with a letter or digit)."
+        )
+        raise typer.Exit(code=1)
+
+    if kind not in {"report", "recipe"}:
+        console.print(f"[red]Unsupported --type '{kind}'.[/red] Use: report or recipe.")
+        raise typer.Exit(code=1)
+
+    root = find_project_root()
+
+    if kind == "recipe":
+        recipes_dir = root / "recipes"
+        recipes_dir.mkdir(parents=True, exist_ok=True)
+        recipe_file = recipes_dir / f"{name}.yaml"
+        if recipe_file.exists() and not force:
+            console.print(
+                f"[red]Recipe already exists:[/red] {recipe_file} (pass --force to overwrite)."
+            )
+            raise typer.Exit(code=1)
+        recipe_file.write_text(_RECIPE_TEMPLATE.format(name=name), encoding="utf-8")
+        console.print(f"[green]Created recipe:[/green] {recipe_file}")
+        console.print("Next: edit the YAML rules and run on any external Excel/CSV:")
+        console.print(f"  pbi transform path/to/file.xlsx --recipe {name}")
+        return
+
+    if source_type not in _PIPELINE_TEMPLATES:
+        console.print(
+            f"[red]Unsupported --source '{source_type}'.[/red] "
+            "Use: local_file, sharepoint, database."
+        )
+        raise typer.Exit(code=1)
+    report_dir = root / "reports" / name
+    if report_dir.exists() and not force:
+        console.print(
+            f"[red]Report folder already exists:[/red] {report_dir} (pass --force to overwrite)."
+        )
+        raise typer.Exit(code=1)
+
+    (report_dir / "pbix").mkdir(parents=True, exist_ok=True)
+    (report_dir / "pipelines" / "sql").mkdir(parents=True, exist_ok=True)
+    (report_dir / "pbix" / ".gitkeep").touch()
+    (report_dir / "pipelines" / "sql" / ".gitkeep").touch()
+
+    (report_dir / "pipelines" / "main.yaml").write_text(
+        _PIPELINE_TEMPLATES[source_type].format(name=name), encoding="utf-8"
+    )
+    (report_dir / "pipelines" / "transforms.py").write_text(
+        _TRANSFORMS_TEMPLATE.format(name=name), encoding="utf-8"
+    )
+    (report_dir / "README.md").write_text(_README_TEMPLATE.format(name=name), encoding="utf-8")
+
+    if source_type == "database":
+        (report_dir / "pipelines" / "sql" / "main.sql").write_text(
+            "-- Parameterized PostgreSQL SELECT query (use :param_name syntax)\n"
+            "SELECT 1 AS example_id;\n",
+            encoding="utf-8",
+        )
+
+    console.print(f"[green]Created report scaffold:[/green] {report_dir}")
+    console.print(f"Put your `.pbix` file in [cyan]reports/{name}/pbix/[/cyan].")
+    console.print(f"Next: edit [cyan]reports/{name}/pipelines/main.yaml[/cyan] and run:")
+    console.print(f"  pbi validate {name}")
+    console.print(f"  pbi run {name}")

@@ -1,0 +1,44 @@
+name: daily-bi
+description: End-to-end local BI automation (validate, build calendar & reports, SQLite bundle, HTML profile).
+
+params:
+  external_input: samples/external-orders/raw_orders_2026_03.xlsx
+
+steps:
+  - id: validate
+    name: Validate all YAML definitions
+    type: validate
+
+  - id: dim_calendar
+    name: Refresh shared Polish dim_calendar
+    type: pipeline
+    target: shared/dim_calendar
+
+  - id: sales_demo
+    name: Refresh sales-demo curated tables
+    type: pipeline
+    target: sales-demo
+
+  - id: external_orders
+    name: Remap IDs and preprocess external partner Excel
+    type: transform
+    recipe: external-orders
+    input_file: "{{external_input}}"
+
+  - id: join_csv_excel
+    name: Join CSV sales with Excel product catalog into XLSX + SQLite
+    type: transform
+    recipe: join-csv-excel
+    input_file: "samples/sales-demo/sales_*.csv"
+
+  - id: export_sqlite_bundle
+    name: Export SQLite warehouse into one multi-sheet Excel workbook for Power BI
+    type: db_export
+    all: true
+    single_workbook: data/03_curated/sqlite/pbi_model.xlsx
+
+  - id: profile_sqlite
+    name: Generate offline HTML data quality profile
+    type: profile
+    path: data/02_staging/warehouse.sqlite
+    output: data/02_staging/profile_warehouse.html

@@ -1,0 +1,17 @@
+# Normalize text line endings across Windows, macOS, and Linux
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary BI, spreadsheet, and database artifacts (never auto-merge or diff as text)
+*.pbix binary
+*.pbit binary
+*.xlsx binary
+*.xlsm binary
+*.xls binary
+*.xlsb binary
+*.parquet binary
+*.sqlite binary
+*.db binary
+*.zip binary

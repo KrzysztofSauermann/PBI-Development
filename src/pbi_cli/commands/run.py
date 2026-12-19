@@ -1,0 +1,148 @@
+"""`pbi run` — execute one or all Power BI data preparation pipelines."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.markup import escape
+from rich.table import Table
+
+from pbi_cli.config import (
+    discover_pipeline_paths,
+    find_project_root,
+    parse_param_overrides,
+    resolve_pipeline_path,
+)
+from pbi_cli.context import PbiCliError
+from pbi_cli.runner import run_pipeline
+
+console = Console()
+
+
+def run(
+    target: Annotated[
+        str | None,
+        typer.Argument(help="Pipeline name, report name, or YAML path (omit with --all)."),
+    ] = None,
+    all_pipelines: Annotated[
+        bool, typer.Option("--all", help="Run all discovered pipelines.")
+    ] = False,
+    dataset: Annotated[
+        list[str] | None,
+        typer.Option("--dataset", "-d", help="Run specific dataset(s) and their dependencies."),
+    ] = None,
+    param: Annotated[
+        list[str] | None, typer.Option("--param", "-p", help="Override param as key=value.")
+    ] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Show execution plan without reading/writing files.")
+    ] = False,
+    fail_fast: Annotated[
+        bool, typer.Option("--fail-fast", help="Stop immediately on the first failing dataset.")
+    ] = False,
+) -> None:
+    """Execute one or more data preparation pipelines."""
+    root = find_project_root()
+    try:
+        overrides = parse_param_overrides(param or [])
+        if all_pipelines:
+            paths = discover_pipeline_paths(root)
+        elif target:
+            paths = [resolve_pipeline_path(target, root)]
+        else:
+            console.print("[red]Provide a pipeline target or pass --all.[/red]")
+            raise typer.Exit(code=1)
+    except PbiCliError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if not paths:
+        console.print("[yellow]No pipelines found to run.[/yellow]")
+        return
+
+    any_failed = False
+    for path in paths:
+        try:
+            result = run_pipeline(
+                path,
+                root,
+                datasets=dataset or None,
+                param_overrides=overrides,
+                dry_run=dry_run,
+                fail_fast=fail_fast,
+            )
+        except PbiCliError as exc:
+            any_failed = True
+            console.print(f"[red]Pipeline failed ({path.name}):[/red] {exc}")
+            if fail_fast:
+                raise typer.Exit(code=1) from exc
+            continue
+
+        title_style = "green" if result.status == "ok" else (
+            "cyan" if result.status == "dry_run" else "red"
+        )
+        table = Table(
+            title=f"[{title_style}]{result.pipeline}[/{title_style}] — "
+            f"{result.status} (run_id: {result.run_id})"
+        )
+        table.add_column("Dataset", style="cyan")
+        table.add_column("Status")
+        table.add_column("Rows (in → out)", justify="right")
+        table.add_column("Time", justify="right")
+        table.add_column("Checks")
+        table.add_column("Outputs / Error", overflow="fold")
+
+        for ds in result.datasets:
+            badge = (
+                "[green]ok[/green]"
+                if ds.status == "ok"
+                else ("[cyan]dry_run[/cyan]" if ds.status == "dry_run" else "[red]failed[/red]")
+            )
+            passed = sum(1 for c in ds.checks if c.passed)
+            warned = sum(1 for c in ds.checks if not c.passed and c.severity == "warn")
+            failed = sum(1 for c in ds.checks if not c.passed and c.severity == "error")
+            check_summary = f"{passed} ok"
+            if warned:
+                check_summary += f", [yellow]{warned} warn[/yellow]"
+            if failed:
+                check_summary += f", [red]{failed} fail[/red]"
+
+            def _short_path(raw_p: str) -> str:
+                p = Path(raw_p)
+                try:
+                    return str(p.relative_to(root))
+                except ValueError:
+                    return raw_p
+
+            detail = (
+                f"[red]{escape(ds.error)}[/red]"
+                if ds.error
+                else "\n".join(_short_path(p) for p in ds.outputs)
+            )
+            rows_str = "-" if ds.status == "dry_run" else f"{ds.rows_in} → {ds.rows_out}"
+            table.add_row(ds.name, badge, rows_str, f"{ds.duration_ms} ms", check_summary, detail)
+
+        console.print(table)
+        for ds in result.datasets:
+            for item in ds.audit:
+                console.print(
+                    f"  [cyan][{item['step']}][/cyan] {ds.name}: {escape(str(item['message']))}"
+                )
+            for chk in ds.checks:
+                if not chk.passed:
+                    color = "yellow" if chk.severity == "warn" else "red"
+                    console.print(
+                        f"  [{color}][{chk.severity.upper()}][/{color}] "
+                        f"{ds.name}.{chk.rule}: {escape(chk.message)}"
+                    )
+
+        if result.status == "failed":
+            any_failed = True
+            if fail_fast:
+                break
+
+    if any_failed:
+        raise typer.Exit(code=1)

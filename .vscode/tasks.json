@@ -1,0 +1,170 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "pbi: doctor",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["doctor"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: validate --all",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["validate", "--all"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: run --all",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["run", "--all"],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: transform external file",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": [
+        "transform",
+        "${input:inputFile}",
+        "--recipe",
+        "${input:recipeName}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: db tables (warehouse.sqlite)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["db", "tables"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: db export ALL to Excel + CSV (for Power BI)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": [
+        "db",
+        "export",
+        "--all",
+        "--format",
+        "both",
+        "--output",
+        "data/03_curated/sqlite"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: db export ALL to single multi-sheet Excel workbook",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": [
+        "db",
+        "export",
+        "--all",
+        "--single-workbook",
+        "data/03_curated/sqlite/pbi_model.xlsx"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: regenerate VS Code YAML schema",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["schema"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: flow run local-ci (validate + lint + pytest)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["flow", "run", "local-ci"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: flow run daily-bi (end-to-end automation)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["flow", "run", "daily-bi"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: auth login (Microsoft 365 browser + DPAPI)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["auth", "login"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pbi: auth status",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pbi",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pbi.exe"
+      },
+      "args": ["auth", "status"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pytest: run test suite",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pytest",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/pytest.exe"
+      },
+      "args": ["-v"],
+      "group": "test",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "inputFile",
+      "type": "promptString",
+      "description": "Ścieżka do zewnętrznego pliku Excel/CSV (np. samples/external-orders/raw_orders_2026_03.xlsx)",
+      "default": "samples/external-orders/raw_orders_2026_03.xlsx"
+    },
+    {
+      "id": "recipeName",
+      "type": "promptString",
+      "description": "Nazwa przepisu z katalogu recipes/ (np. external-orders lub join-csv-excel)",
+      "default": "external-orders"
+    }
+  ]
+}
