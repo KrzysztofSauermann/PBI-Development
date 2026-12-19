@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pbi-development — Przewodnik i prezentacja środowiska Power BI</title>
+  <style>
+    :root {
+      --paper: #f6f3ec;
+      --paper-elevated: #fffdf8;
+      --paper-muted: #ece6d9;
+      --ink: #14181f;
+      --ink-soft: #434b59;
+      --ink-faint: #6c7482;
+      --line: #d8d0c0;
+      --line-strong: #bdb39f;
+
+      --amber: #d99b00;
+      --amber-bright: #f2c811;
+      --amber-tint: #fcf3d4;
+      --teal: #0f6e6e;
+      --teal-tint: #e3f2f1;
+      --crimson: #b83b28;
+      --crimson-tint: #fbeae7;
+      --slate: #2b4466;
+      --slate-tint: #e8eff8;
+
+      --code-bg: #171c24;
+      --code-ink: #edf1f7;
+      --code-muted: #8b98ab;
+      --code-accent: #f2c811;
+      --code-teal: #5fd1c7;
+
+      --font-display: "Segoe UI Variable Display", "Segoe UI", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif: Georgia, Cambria, "Times New Roman", serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "SF Mono", ui-monospace, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --shadow-card: 0 1px 2px rgba(20, 24, 31, 0.06), 0 8px 24px rgba(20, 24, 31, 0.04);
+      --rail-w: 276px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle architectural grid background */
+    body {
+      background-image:
+        linear-gradient(to right, rgba(20, 24, 31, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(20, 24, 31, 0.03) 1px, transparent 1px);
+      background-size: 36px 36px;
+      min-block-size: 100dvh;
+    }
+
+    /* Directional View Transitions (progressive enhancement) */
+    @keyframes slide-to-left {
+      to { transform: translateX(-28px); opacity: 0; }
+    }
+    @keyframes slide-from-right {
+      from { transform: translateX(28px); opacity: 0; }
+    }
+    @keyframes slide-to-right {
+      to { transform: translateX(28px); opacity: 0; }
+    }
+    @keyframes slide-from-left {
+      from { transform: translateX(-28px); opacity: 0; }
+    }
+
+    ::view-transition-group(deck-stage) {
+      animation-duration: 0.24s;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html:active-view-transition-type(forward)::view-transition-old(deck-stage) {
+      animation-name: slide-to-left;
+    }
+    html:active-view-transition-type(forward)::view-transition-new(deck-stage) {
+      animation-name: slide-from-right;
+    }
+    html:active-view-transition-type(backward)::view-transition-old(deck-stage) {
+      animation-name: slide-to-right;
+    }
+    html:active-view-transition-type(backward)::view-transition-new(deck-stage) {
+      animation-name: slide-from-left;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(deck-stage),
+      ::view-transition-old(deck-stage),
+      ::view-transition-new(deck-stage) {
+        animation: none !important;
+      }
+      * {
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* App Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
+      min-block-size: 100dvh;
+    }
+
+    /* Left Navigation Rail */
+    .rail {
+      position: sticky;
+      inset-block-start: 0;
+      block-size: 100dvh;
+      overflow-y: auto;
+      background: #171c24;
+      color: #edf1f7;
+      border-inline-end: 1px solid #262e3a;
+      display: flex;
+      flex-direction: column;
+      padding: 1.25rem 1rem 1rem;
+      z-index: 20;
+    }
+
+    .brand {
+      padding: 0.25rem 0.5rem 1rem;
+      border-block-end: 1px solid #28313f;
+      margin-block-end: 0.9rem;
+    }
+    .brand-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber-bright);
+    }
+    .brand-dot {
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 2px;
+      background: var(--amber-bright);
+      display: inline-block;
+    }
+    .brand h1 {
+      margin: 0.35rem 0 0.2rem;
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 0.78rem;
+      color: #9ba7b8;
+    }
+
+    .toc {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      flex: 1;
+    }
+    .toc button {
+      width: 100%;
+      text-align: start;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      color: #c5cedb;
+      padding: 0.55rem 0.65rem;
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr);
+      gap: 0.5rem;
+      align-items: baseline;
+      cursor: pointer;
+      font-family: var(--font-body);
+      font-size: 0.84rem;
+      line-height: 1.3;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .toc button:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+    }
+    .toc button:focus-visible {
+      outline: 2px solid var(--amber-bright);
+      outline-offset: 2px;
+    }
+    .toc button[aria-current="step"] {
+      background: rgba(242, 200, 17, 0.14);
+      border-color: rgba(242, 200, 17, 0.45);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .toc-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--amber-bright);
+      opacity: 0.85;
+    }
+    .toc-sub {
+      display: block;
+      font-size: 0.71rem;
+      font-weight: 400;
+      color: #8c99ac;
+      margin-block-start: 0.1rem;
+    }
+    .toc button[aria-current="step"] .toc-sub {
+      color: #e6d7a0;
+    }
+
+    .rail-foot {
+      margin-block-start: 1rem;
+      padding-block-start: 0.85rem;
+      border-block-start: 1px solid #28313f;
+      font-size: 0.74rem;
+      color: #8c99ac;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .kbd-hints {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 0.12rem 0.4rem;
+      border-radius: 4px;
+      border: 1px solid #3c4758;
+      background: #222a36;
+      color: #edf1f7;
+    }
+
+    /* Main Workspace Column */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 15;
+      background: rgba(246, 243, 236, 0.92);
+      backdrop-filter: blur(8px);
+      border-block-end: 1px solid var(--line);
+      padding: 0.7rem 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-inline-size: 0;
+    }
+    .rail-toggle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 36px;
+      min-block-size: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--paper-elevated);
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    .progress-pill {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--ink);
+      color: var(--amber-bright);
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .topbar-title {
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-block-size: 34px;
+      padding: 0.35rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--paper-elevated);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--amber-tint);
+      border-color: var(--amber);
+    }
+    .btn:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 2px;
+    }
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #242b38;
+      border-color: #242b38;
+    }
+    .btn-active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    .btn-active:hover:not(:disabled) {
+      background: #0c5959;
+      border-color: #0c5959;
+    }
+
+    .progress-bar-track {
+      block-size: 3px;
+      background: var(--paper-muted);
+      inline-size: 100%;
+    }
+    .progress-bar-fill {
+      block-size: 100%;
+      background: linear-gradient(90deg, var(--amber) 0%, var(--teal) 100%);
+      inline-size: 10%;
+      transition: inline-size 0.22s ease;
+    }
+
+    /* Slide Stage */
+    .stage {
+      view-transition-name: deck-stage;
+      flex: 1;
+      max-inline-size: 1180px;
+      inline-size: 100%;
+      margin: 0 auto;
+      padding: 1.75rem 2rem 2.5rem;
+    }
+
+    .slide {
+      background: var(--paper-elevated);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 2rem 2.25rem 2.25rem;
+      position: relative;
+      overflow-x: clip;
+    }
+
+    /* All-pages view */
+    body.all-pages-mode .slide {
+      margin-block-end: 2rem;
+    }
+    body.all-pages-mode .slide[hidden] {
+      display: block !important;
+      content-visibility: visible !important;
+    }
+
+    /* Slide Header */
+    .slide-head {
+      border-block-end: 1px solid var(--line);
+      padding-block-end: 1.15rem;
+      margin-block-end: 1.5rem;
+    }
+    .slide-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-block-end: 0.55rem;
+    }
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+    .kicker::before {
+      content: "";
+      inline-size: 14px;
+      block-size: 3px;
+      background: var(--amber);
+      border-radius: 2px;
+    }
+    .slide-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: var(--paper-muted);
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+    }
+    .slide h2 {
+      margin: 0 0 0.45rem;
+      font-family: var(--font-display);
+      font-size: clamp(1.55rem, 2.5vw, 2.15rem);
+      font-weight: 750;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+    .lead {
+      margin: 0;
+      font-size: 1.02rem;
+      color: var(--ink-soft);
+      max-inline-size: 80ch;
+    }
+
+    h3 {
+      margin: 1.45rem 0 0.65rem;
+      font-family: var(--font-display);
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h3:first-child { margin-block-start: 0; }
+
+    p { margin: 0 0 0.7rem; }
+    ul, ol { margin: 0 0 0.85rem; padding-inline-start: 1.25rem; }
+    li { margin-block-end: 0.35rem; }
+
+    /* Typography helpers */
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--paper-muted);
+      color: #182330;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      border: 1px solid rgba(20, 24, 31, 0.08);
+    }
+    .serif-quote {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 1.04rem;
+      color: var(--ink);
+      border-inline-start: 3px solid var(--amber);
+      padding: 0.55rem 1rem;
+      background: var(--amber-tint);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      margin: 1rem 0;
+    }
+
+    /* Grids & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.1rem;
+    }
+    .card-white {
+      background: var(--paper-elevated);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.1rem;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      margin: 0 0 0.35rem;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .card-sub {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      margin: 0;
+    }
+
+    /* Metric strips */
+    .stat-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-block-start: 3px solid var(--amber);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+    }
+    .stat-card.teal { border-block-start-color: var(--teal); }
+    .stat-card.slate { border-block-start-color: var(--slate); }
+    .stat-num {
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      margin-block-start: 0.25rem;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      font-weight: 700;
+      padding: 0.14rem 0.48rem;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .badge-amber { background: var(--amber-tint); color: #7a5400; border: 1px solid #e6c66a; }
+    .badge-teal { background: var(--teal-tint); color: #0a4e4e; border: 1px solid #9bd1ce; }
+    .badge-crimson { background: var(--crimson-tint); color: #8c2617; border: 1px solid #ebb0a7; }
+    .badge-slate { background: var(--slate-tint); color: #1d3657; border: 1px solid #b5c9e3; }
+    .badge-dark { background: var(--ink); color: var(--amber-bright); }
+
+    /* Callouts */
+    .callout {
+      border-radius: var(--radius-md);
+      padding: 0.95rem 1.15rem;
+      border: 1px solid var(--line);
+      border-inline-start: 4px solid var(--teal);
+      background: var(--teal-tint);
+      margin: 1rem 0;
+    }
+    .callout.warn {
+      border-inline-start-color: var(--crimson);
+      background: var(--crimson-tint);
+      border-color: #ecc4bd;
+    }
+    .callout.gold {
+      border-inline-start-color: var(--amber);
+      background: var(--amber-tint);
+      border-color: #ead79c;
+    }
+    .callout strong { color: var(--ink); }
+
+    /* Critical rule cards */
+    .rule-card {
+      background: var(--paper-elevated);
+      border: 1px solid #e7c2bb;
+      border-inline-start: 5px solid var(--crimson);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.15rem;
+    }
+    .rule-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--crimson);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-block-end: 0.25rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      margin: 0.75rem 0 1rem;
+      background: var(--paper-elevated);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+    th, td {
+      text-align: start;
+      padding: 0.62rem 0.85rem;
+      border-block-end: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      background: var(--paper-muted);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-block-end: none; }
+
+    /* Code blocks + Modern accessible copy button */
+    .copyable {
+      position: relative;
+      margin: 0.65rem 0 1rem;
+    }
+    .copyable pre {
+      margin: 0;
+      padding: 0.95rem 3.4rem 0.95rem 1.1rem;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border-radius: var(--radius-md);
+      border: 1px solid #2b3442;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.55;
+    }
+    .copyable pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .copyable .copy {
+      position: absolute;
+      inset-block-start: 0.5rem;
+      inset-inline-end: 0.5rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .copy-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      min-inline-size: 32px;
+      min-block-size: 28px;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      border: 1px solid #435064;
+      background: rgba(23, 28, 36, 0.92);
+      color: #dbe4f0;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      cursor: pointer;
+      transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .copy-button:hover {
+      border-color: var(--amber-bright);
+      color: var(--amber-bright);
+    }
+    .copy-button:focus-visible {
+      outline: 2px solid var(--amber-bright);
+      outline-offset: 2px;
+    }
+    .copy-button[data-copied] {
+      border-color: var(--code-teal);
+      color: var(--code-teal);
+    }
+    .copy-button[data-failed] {
+      border-color: #f08070;
+      color: #f08070;
+    }
+    .copy .tip {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.18rem 0.45rem;
+      border-radius: 4px;
+      background: #232d3b;
+      color: var(--code-teal);
+      border: 1px solid #3a4a60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .copy-button[data-copied] + .tip,
+    .copy-button[data-failed] + .tip {
+      opacity: 1;
+    }
+    .copy-button[data-failed] + .tip {
+      color: #f6a094;
+    }
+
+    @media (hover: hover) {
+      .copyable .copy-button { opacity: 0.65; }
+      .copyable:hover .copy-button,
+      .copyable:focus-within .copy-button,
+      .copyable .copy-button:focus-visible,
+      .copyable .copy-button[data-copied],
+      .copyable .copy-button[data-failed] { opacity: 1; }
+    }
+
+    /* Interactive filter pills & search */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-block-end: 1rem;
+    }
+    .filter-pill {
+      min-block-size: 30px;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-pill[aria-pressed="true"] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--amber-bright);
+    }
+    .search-input {
+      flex: 1;
+      min-inline-size: 220px;
+      min-block-size: 36px;
+      padding: 0.4rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--paper-elevated);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+    }
+    .search-input:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 1px;
+    }
+
+    /* Details / Accordions (natively searchable with Ctrl+F!) */
+    details.playbook {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--paper);
+      margin-block-end: 0.85rem;
+      overflow: hidden;
+    }
+    details.playbook summary {
+      cursor: pointer;
+      padding: 0.9rem 1.15rem;
+      font-weight: 700;
+      font-size: 0.96rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      list-style: none;
+      background: var(--paper-elevated);
+      border-block-end: 1px solid transparent;
+    }
+    details.playbook[open] summary {
+      border-block-end-color: var(--line);
+      background: var(--amber-tint);
+    }
+    details.playbook summary::-webkit-details-marker { display: none; }
+    details.playbook summary::after {
+      content: "+";
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      color: var(--teal);
+      font-weight: 700;
+    }
+    details.playbook[open] summary::after { content: "−"; }
+    .playbook-body {
+      padding: 1rem 1.15rem 0.9rem;
+    }
+
+    /* Flow Diagram */
+    .diagram-box {
+      background: #171c24;
+      border-radius: var(--radius-md);
+      padding: 1.15rem;
+      border: 1px solid #2b3442;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+    .diagram-box svg {
+      display: block;
+      margin: 0 auto;
+      max-inline-size: 100%;
+      block-size: auto;
+    }
+
+    /* Stepper list */
+    .steps {
+      list-style: none;
+      padding: 0;
+      margin: 0.75rem 0 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .steps li {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr);
+      gap: 0.85rem;
+      align-items: start;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      margin: 0;
+    }
+    .step-badge {
+      inline-size: 32px;
+      block-size: 32px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--amber-bright);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Footer slide nav */
+    .stage-footer {
+      max-inline-size: 1180px;
+      inline-size: 100%;
+      margin: 0 auto;
+      padding: 0 2rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    body.all-pages-mode .stage-footer { display: none; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 0.45rem 0 0.75rem;
+    }
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 0.16rem 0.5rem;
+      border-radius: 5px;
+      background: var(--paper-elevated);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+    }
+
+    /* Responsive */
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      .rail {
+        position: fixed;
+        inset-block: 0;
+        inset-inline-start: 0;
+        inline-size: min(300px, 86vw);
+        transform: translateX(-105%);
+        transition: transform 0.2s ease;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+      }
+      .rail.open { transform: translateX(0); }
+      .rail-toggle { display: inline-flex; }
+      .stage { padding: 1rem; }
+      .slide { padding: 1.35rem 1.2rem; }
+      .stage-footer { padding: 0 1rem 1.5rem; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    /* Print / Save to PDF */
+    @media print {
+      body { background: #ffffff; }
+      .rail, .topbar, .stage-footer, .filter-bar, .copy { display: none !important; }
+      .shell { display: block; }
+      .stage { max-inline-size: none; padding: 0; }
+      .slide, .slide[hidden] {
+        display: block !important;
+        content-visibility: visible !important;
+        box-shadow: none;
+        border: 1px solid #cccccc;
+        break-after: page;
+        margin-block-end: 1rem;
+      }
+      details.playbook { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Left Navigation Rail -->
+    <aside class="rail" id="rail" aria-label="Spis slajdów prezentacji">
+      <div class="brand">
+        <div class="brand-eyebrow"><span class="brand-dot" aria-hidden="true"></span> Power BI Studio</div>
+        <h1>pbi-development</h1>
+        <p>Kompletny podręcznik środowiska, agentów AI, skilli i CLI</p>
+      </div>
+
+      <ol class="toc" id="toc"></ol>
+
+      <div class="rail-foot">
+        <div class="kbd-hints">
+          <span>Nawigacja:</span>
+          <kbd>←</kbd><kbd>→</kbd>
+          <kbd>1</kbd>–<kbd>0</kbd>
+          <kbd>Ctrl+F</kbd>
+        </div>
+        <div>100% offline · bez praw admina · Windows + VS Code + GitHub Copilot</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="rail-toggle" id="railToggle" aria-label="Otwórz spis slajdów" aria-expanded="false">☰</button>
+          <span class="progress-pill" id="slideCounter">Slajd 1 / 10</span>
+          <span class="topbar-title" id="topbarTitle">Architektura i cel środowiska</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn" id="prevBtnTop">← Poprzedni</button>
+          <button type="button" class="btn btn-primary" id="nextBtnTop">Następny →</button>
+          <button type="button" class="btn" id="toggleAllBtn" aria-pressed="false">Wszystkie strony</button>
+          <button type="button" class="btn" id="printBtn">Druk / PDF</button>
+        </div>
+      </header>
+      <div class="progress-bar-track" aria-hidden="true">
+        <div class="progress-bar-fill" id="progressBar"></div>
+      </div>
+
+      <main class="stage" id="stage">
+
+        <!-- ================= SLAJD 1 ================= -->
+        <section class="slide" id="slajd-1" data-title="Przegląd i mapa środowiska" data-short="Przegląd środowiska">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 01 · Wprowadzenie</span>
+              <span class="slide-tag">Monorepo · Windows + VS Code</span>
+            </div>
+            <h2>pbi-development — kompletne środowisko dla Power BI Developera</h2>
+            <p class="lead">Jedno spójne repozytorium zaprojektowane pod firmowego Windowsa <strong>bez praw administratora</strong>, lokalnych serwerów baz danych i sterowników ODBC — łączące powtarzalny ETL w Pythonie/Polars z budową raportów przez <strong>GitHub Copilot</strong> na plikach <code>.pbip</code>.</p>
+          </div>
+
+          <div class="grid-4">
+            <div class="stat-card">
+              <div class="stat-num">16</div>
+              <div class="stat-label">komend CLI <code>pbi</code> (ETL, joiny, SQLite, <code>.pbip</code>, flow, SharePoint/DPAPI)</div>
+            </div>
+            <div class="stat-card teal">
+              <div class="stat-num">15</div>
+              <div class="stat-label">skilli wyłącznie w projekcie (8 autorskich + 7 przeaudytowanych z <code>skills.sh</code>)</div>
+            </div>
+            <div class="stat-card slate">
+              <div class="stat-num">27 + 8</div>
+              <div class="stat-label">gotowych transformacji YAML i walidatorów jakości (w tym polski NIP)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num">34 / 34</div>
+              <div class="stat-label">testów <code>pytest</code> + lokalne CI/CD (<code>pbi flow run local-ci</code>)</div>
+            </div>
+          </div>
+
+          <h3>Jak dane płyną od surowego pliku do opublikowanego raportu Power BI</h3>
+          <div class="diagram-box" role="img" aria-label="Diagram przepływu: Źródła danych trafiają do data/01_raw, przetwarzane przez pbi CLI z Polars i SQLite do data/03_curated, następnie agenci AI budują model i strony w app/reports/*/pbip, a Power BI Desktop na Windows wykonuje Refresh i Publish">
+            <svg viewBox="0 0 980 200" width="980" height="200" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#f2c811"/>
+                </marker>
+              </defs>
+              <!-- Box 1 -->
+              <rect x="12" y="28" width="168" height="142" rx="10" fill="#222a36" stroke="#3f4d62" stroke-width="1.5"/>
+              <text x="26" y="54" fill="#f2c811" font-family="Consolas,monospace" font-size="11" font-weight="700">1. ŹRÓDŁA</text>
+              <text x="26" y="78" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="14" font-weight="700">Wejście danych</text>
+              <text x="26" y="102" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• Excel (.xlsx/.xlsm)</text>
+              <text x="26" y="120" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• CSV (; / UTF-8 / cp1250)</text>
+              <text x="26" y="138" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• SharePoint / Teams</text>
+              <text x="26" y="156" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• PostgreSQL (opcja)</text>
+
+              <line x1="180" y1="99" x2="210" y2="99" stroke="#f2c811" stroke-width="2" marker-end="url(#arr)"/>
+
+              <!-- Box 2 -->
+              <rect x="214" y="28" width="176" height="142" rx="10" fill="#222a36" stroke="#5fd1c7" stroke-width="1.5"/>
+              <text x="228" y="54" fill="#5fd1c7" font-family="Consolas,monospace" font-size="11" font-weight="700">2. pbi CLI (POLARS)</text>
+              <text x="228" y="78" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="14" font-weight="700">Powtarzalny ETL</text>
+              <text x="228" y="102" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• Mapowanie ID + audyt</text>
+              <text x="228" y="120" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• Joiny (Excel + CSV)</text>
+              <text x="228" y="138" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• Lokalny SQLite</text>
+              <text x="228" y="156" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• Kwarantanna braków</text>
+
+              <line x1="390" y1="99" x2="420" y2="99" stroke="#f2c811" stroke-width="2" marker-end="url(#arr)"/>
+
+              <!-- Box 3 -->
+              <rect x="424" y="28" width="164" height="142" rx="10" fill="#222a36" stroke="#3f4d62" stroke-width="1.5"/>
+              <text x="438" y="54" fill="#f2c811" font-family="Consolas,monospace" font-size="11" font-weight="700">3. data/03_curated</text>
+              <text x="438" y="78" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="14" font-weight="700">Gotowe tabele</text>
+              <text x="438" y="102" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• XLSX (Excel Tables)</text>
+              <text x="438" y="120" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• CSV (; / UTF-8 BOM)</text>
+              <text x="438" y="138" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• _manifest.json</text>
+              <text x="438" y="156" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• Raport HTML jakości</text>
+
+              <line x1="588" y1="99" x2="618" y2="99" stroke="#f2c811" stroke-width="2" marker-end="url(#arr)"/>
+
+              <!-- Box 4 -->
+              <rect x="622" y="28" width="176" height="142" rx="10" fill="#222a36" stroke="#f2c811" stroke-width="1.8"/>
+              <text x="636" y="54" fill="#f2c811" font-family="Consolas,monospace" font-size="11" font-weight="700">4. COPILOT + .pbip</text>
+              <text x="636" y="78" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="14" font-weight="700">Model &amp; Raport AI</text>
+              <text x="636" y="102" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• TMDL (tabele, DAX)</text>
+              <text x="636" y="120" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• PBIR (strony, wizuale)</text>
+              <text x="636" y="138" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• 15 skilli + zasady UI</text>
+              <text x="636" y="156" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="12">• pbi pbip validate</text>
+
+              <line x1="798" y1="99" x2="828" y2="99" stroke="#f2c811" stroke-width="2" marker-end="url(#arr)"/>
+
+              <!-- Box 5 -->
+              <rect x="832" y="28" width="136" height="142" rx="10" fill="#1b3a3a" stroke="#5fd1c7" stroke-width="1.5"/>
+              <text x="846" y="54" fill="#5fd1c7" font-family="Consolas,monospace" font-size="11" font-weight="700">5. PUBLIKACJA</text>
+              <text x="846" y="78" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="14" font-weight="700">PBI Desktop</text>
+              <text x="846" y="102" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="12">• Otwórz .pbip</text>
+              <text x="846" y="120" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="12">• Refresh danych</text>
+              <text x="846" y="138" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="12">• Publish Service</text>
+              <text x="846" y="156" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="12">• lub zapisz .pbix</text>
+            </svg>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">Dlaczego jedno monorepo zamiast oddzielnych folderów?</div>
+              <p class="card-sub">Każdy raport (np. <code>sales-demo</code>, <code>b2b-people</code>, kolejny raport) ma swój odizolowany katalog w <code>app/reports/&lt;nazwa&gt;/</code> i własny folder danych <code>data/01_raw/&lt;nazwa&gt;/</code>, a jednocześnie dzieli <code>pbi</code> CLI, wspólny kalendarz (<code>dim_calendar</code>), słowniki mapowań, skille i reguły GitHub Copilot.</p>
+            </div>
+            <div class="card">
+              <div class="card-title">Działa 100% lokalnie (offline-first)</div>
+              <p class="card-sub">Domyślny tryb uruchamiania (<code>pbi run --all --skip-missing</code>) nie wymaga połączenia z zewnętrzną bazą ani SharePointem. Gdy potrzebujesz bazę danych — łączysz ją bezpośrednio z Power BI lub opcjonalnie przez <code>.env</code>.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 2 ================= -->
+        <section class="slide" id="slajd-2" data-title="Co jest skonfigurowane w projekcie" data-short="Konfiguracja projektu" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 02 · Architektura &amp; Tooling</span>
+              <span class="slide-tag">app/ vs data/ · .github/ · .vscode/</span>
+            </div>
+            <h2>Co dokładnie jest skonfigurowane w tym repozytorium</h2>
+            <p class="lead">Projekt rozdziela ściśle <strong>warstwę aplikacyjną (<code>app/</code>)</strong> od <strong>warstwy danych (<code>data/</code>)</strong> i dostarcza pełną konfigurację VS Code, GitHub Copilot oraz lokalnych bramek jakości Git.</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><code>app/</code> — Warstwa aplikacyjna <span class="badge badge-teal">Śledzona w Git</span></div>
+              <ul>
+                <li><code>app/src/pbi_cli/</code> — rdzeń narzędzia CLI <code>pbi</code> (Polars, Typer, Pydantic v2, Rich, openpyxl, xlsxwriter).</li>
+                <li><code>app/extensions/</code> — wtyczki ładowane automatycznie (np. <code>pl_helpers.py</code>: <code>normalize_nip</code>, <code>valid_nip</code>).</li>
+                <li><code>app/recipes/</code> — przepisy przeróbki zewnętrznych plików (<code>external-orders.yaml</code>, <code>join-csv-excel.yaml</code>).</li>
+                <li><code>app/reports/&lt;nazwa&gt;/</code> — moduł raportu: <code>pbip/</code> (TMDL + PBIR), <code>pbix/</code> (eksport), <code>pipelines/</code>, <code>README.md</code>.</li>
+                <li><code>app/shared/pipelines/</code> — wspólne wymiary (<code>dim_calendar.yaml</code> z polskimi świętami).</li>
+                <li><code>app/flows/</code> — lokalne CI/CD: <code>local-ci.yaml</code> oraz <code>daily-bi.yaml</code> (7-etapowy przebieg demo).</li>
+                <li><code>app/scripts/</code> — wrappery Windows PowerShell (<code>setup.ps1</code>, <code>run-pipeline.ps1</code>, <code>run-flow.ps1</code>, UTF-8 BOM).</li>
+                <li><code>app/schemas/</code> + <code>app/tests/</code> — schemat JSON dla podpowiedzi YAML i 34 testy <code>pytest</code>.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><code>data/</code> — Warstwa danych <span class="badge badge-amber">Rozdzielona od kodu</span></div>
+              <ul>
+                <li><code>data/01_raw/</code> — niemodyfikowalne pliki wrzucane przez użytkownika (<strong>gitignored</strong>).</li>
+                <li><code>data/02_staging/</code> — <code>warehouse.sqlite</code>, pliki kwarantanny niezmapowanych kluczy, raporty profilowania HTML (<strong>gitignored</strong>).</li>
+                <li><code>data/03_curated/</code> — gotowe tabele <code>.xlsx</code> (Excel Tables) i <code>.csv</code> (<code>;</code>, UTF-8 BOM) + <code>_manifest.json</code> (<strong>gitignored</strong>).</li>
+                <li><code>data/mappings/</code> — wersjonowane słowniki mapowania ID (<code>clients_map.xlsx</code>, <code>products_map.xlsx</code>).</li>
+                <li><code>data/samples/</code> — małe syntetyczne pliki do testów i demonstracji (wersjonowane).</li>
+              </ul>
+              <div class="callout gold" style="margin-block-end:0">
+                <strong>Zasada rozdziału:</strong> Nigdy nie wrzucaj plików danych do <code>app/</code> ani skryptów/YAML do <code>data/</code>.
+              </div>
+            </div>
+          </div>
+
+          <h3>Konfiguracja GitHub Copilot, VS Code i Git</h3>
+          <div class="grid-3">
+            <div class="card-white">
+              <div class="card-title">GitHub Copilot (<code>.github/</code>) <span class="badge badge-dark">Windows</span></div>
+              <ul>
+                <li><code>.github/copilot-instructions.md</code> — główne instrukcje projektu (zawsze aktywne).</li>
+                <li><code>.github/instructions/*.instructions.md</code> — 3 reguły włączane automatycznie dla <code>pbip/**</code>, <code>*.yaml</code> i <code>app/**/*.py</code>.</li>
+                <li><code>.github/prompts/*.prompt.md</code> — 4 komendy <code>/</code> w czacie Copilota.</li>
+                <li><code>.github/agents/powerbi-dev.agent.md</code> — profil agenta <strong>Power BI Developer</strong>.</li>
+                <li><code>.agents/skills/</code> — 15 skilli w projekcie (zero symlinków, zero instalacji globalnych) + <code>skills-lock.json</code>.</li>
+              </ul>
+            </div>
+
+            <div class="card-white">
+              <div class="card-title">VS Code (<code>.vscode/</code>) <span class="badge badge-slate">14 wtyczek</span></div>
+              <ul>
+                <li><code>extensions.json</code> — Copilot, Copilot Chat, Python, Debugpy, Ruff, YAML, SQLite Viewer, SQLTools (+PG/SQLite), Excel Viewer, Rainbow CSV, TMDL, Mermaid.</li>
+                <li><code>settings.json</code> — <code>chat.useAgentSkills: true</code>, <code>chat.useAgentsMdFile: true</code>, podpięty schemat YAML, <code>pytest</code> w <code>app/tests</code>, Ruff.</li>
+                <li><code>launch.json</code> — 13 trybów debuggera (<code>F5</code> domyślnie odpala <code>pbi run --all --skip-missing</code>).</li>
+                <li><code>tasks.json</code> — 15 zadań pod <code>Ctrl+Shift+B</code> / <em>Tasks: Run Task</em>.</li>
+              </ul>
+            </div>
+
+            <div class="card-white">
+              <div class="card-title">Git &amp; Bezpieczeństwo <span class="badge badge-crimson">Ochrona</span></div>
+              <ul>
+                <li><code>.githooks/pre-commit</code> — blokuje przypadkowy commit <code>.env</code>, <code>*.dpapi</code>, <code>*token_cache*</code> i <code>data/01_raw..03_curated</code> oraz odpala <code>pbi validate --all</code> i <code>ruff</code>.</li>
+                <li><code>.gitattributes</code> — oznacza <code>*.pbix</code>, <code>*.xlsx</code>, <code>*.sqlite</code> jako binarne i wymusza <code>CRLF</code> dla <code>*.ps1</code>.</li>
+                <li><code>.gitignore</code> — wyklucza sekrety, <code>.venv/</code>, <code>logs/</code>, <code>**/.pbi/cache.abf</code> i <code>~$*.xlsx</code>.</li>
+                <li><code>pyproject.toml</code> — Ruff pomija <code>.agents</code> i <code>.github</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 3 ================= -->
+        <section class="slide" id="slajd-3" data-title="Zasady dla agentów AI" data-short="Zasady dla agentów" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 03 · Reguły i dyscyplina agentów</span>
+              <span class="slide-tag">AGENTS.md · copilot-instructions.md</span>
+            </div>
+            <h2>Krytyczne zasady raportowe i reguły inżynierskie dla agentów</h2>
+            <p class="lead">Zasady są zapisane spójnie w <code>.github/copilot-instructions.md</code>, <code>AGENTS.md</code>, <code>pbip-tmdl-pbir.instructions.md</code>, profilu <code>Power BI Developer</code>, promptach <code>/new-report</code> i <code>/review-pbip</code> oraz skillu <code>power-bi-development</code>.</p>
+          </div>
+
+          <h3>4 krytyczne zasady budowania raportów Power BI (MUST FOLLOW)</h3>
+          <div class="grid-2">
+            <div class="rule-card">
+              <div class="rule-num">Krytyczna zasada 01 · UI &amp; UX</div>
+              <div class="card-title">Zawsze pytaj o styl wizualny raportu</div>
+              <p class="card-sub">UI i UX są w firmie bardzo ważne — agent <strong>nie zgaduje estetyki</strong>. Przed tworzeniem nowego raportu lub dużą zmianą wyglądu pyta o paletę/motyw firmowy, odbiorców, gęstość układu, pozycję KPI/filtrów i język etykiet — lub proponuje przejęcie stylu z innego raportu w <code>app/reports/</code>.</p>
+            </div>
+
+            <div class="rule-card">
+              <div class="rule-num">Krytyczna zasada 02 · Higiena DAX</div>
+              <div class="card-title">Zero duplikatów miarek i ograniczanie ich liczby</div>
+              <p class="card-sub">Przed dopisaniem miarki agent <strong>zawsze sprawdza istniejące miarki</strong> (<code>pbi pbip inspect</code> / <code>*.tmdl</code>). Nie pisze nowej, jeśli istniejąca liczy to samo. Minimalizuje łączną liczbę miarek — reużywa miarek bazowych, <code>VAR</code>, Field Parameters lub Calculation Groups.</p>
+            </div>
+
+            <div class="rule-card">
+              <div class="rule-num">Krytyczna zasada 03 · Nazewnictwo</div>
+              <div class="card-title">Zgodność ze standardem raportu lub pytanie z przykładami</div>
+              <p class="card-sub"><strong>Istniejący raport:</strong> ścisłe dopasowanie do obecnych nazw, prefiksów, folderów wyświetlania i formatów.<br><strong>Nowy raport:</strong> agent skanuje pozostałe raporty w <code>app/reports/</code> i pyta użytkownika, proponując konkretne style z repo — np. <em>„Czy przyjąć styl pisania miarek z raportu b2b?”</em>.</p>
+            </div>
+
+            <div class="rule-card">
+              <div class="rule-num">Krytyczna zasada 04 · Uczenie się</div>
+              <div class="card-title">Zapis wniosków jako skill po dużej zmianie</div>
+              <p class="card-sub">Po zakończeniu pracy nad raportem lub po <strong>większym kamieniu milowym</strong> agent pyta, czy zapisać wyciągnięte wnioski jako nowy skill (lub aktualizację istniejącego w <code>.agents/skills/</code>). <strong>Nie pyta po każdej drobnej poprawce</strong>.</p>
+            </div>
+          </div>
+
+          <h3>Obowiązkowe reguły operacyjne i bezpieczeństwa</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Obszar</th>
+                  <th>Co obowiązuje każdego agenta</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Lokalny Git (checkpointy)</strong></td>
+                  <td>Częste, małe, czyste commity lokalne po każdym zweryfikowanym etapie (przed commit: <code>pbi flow run local-ci</code> + <code>git status</code>). <strong>Zakaz <code>git push</code></strong> bez wyraźnej prośby użytkownika.</td>
+                </tr>
+                <tr>
+                  <td><strong>Dowody przed „gotowe”</strong></td>
+                  <td>Agent nie deklaruje sukcesu bez świeżego wyjścia z <code>pbi flow run local-ci</code>, <code>pbi pbip validate</code> lub <code>pbi run --dry-run</code> (egzekwowane dodatkowo przez skill <code>verification-before-completion</code>).</td>
+                </tr>
+                <tr>
+                  <td><strong>Odtwarzalność danych</strong></td>
+                  <td>Zakaz ręcznego edytowania plików w <code>data/03_curated/</code>. Wszystkie tabele muszą powstawać z YAML (<code>pbi run</code> / <code>pbi transform</code> / <code>pbi db export</code>).</td>
+                </tr>
+                <tr>
+                  <td><strong>TMDL &amp; PBIR</strong></td>
+                  <td>W plikach <code>.tmdl</code> wyłącznie wcięcia <strong>TAB (<code>\t</code>)</strong> (nigdy spacje), stabilne <code>lineageTag</code>, przenośny parametr <code>pDataRoot</code>, zawsze <code>pbi pbip validate</code> po edycji.</td>
+                </tr>
+                <tr>
+                  <td><strong>Polskie dane i kodowanie</strong></td>
+                  <td>Domyślny separator CSV <code>;</code>, <code>utf-8-sig</code>, obsługa przecinka dziesiętnego, spacji niełamiących <code>\xa0</code>, walut <code>PLN/zł</code>, dat <code>DD.MM.YYYY</code> oraz czytanie NIP/PESEL/SKU/kodów pocztowych jako tekst.</td>
+                </tr>
+                <tr>
+                  <td><strong>Prywatność i sekrety</strong></td>
+                  <td>Zero sekretów w repo (<code>.env</code>, <code>*.dpapi</code>, hasła, dane osobowe/firmowe z <code>data/01_raw..03_curated</code>). Parametryzowany SQL (<code>:param</code>), zakaz <code>eval()</code>/<code>exec()</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Informacyjny output CLI</strong></td>
+                  <td>Każda komenda/rozszerzenie CLI ma raportować dokładne zmiany ID (<code>X → Y</code>), listę braków dopasowania, dokładną ścieżkę folderu przy braku wejścia i ścieżki wygenerowanych plików (plus tryb <code>--json</code>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 4 ================= -->
+        <section class="slide" id="slajd-4" data-title="Skille autorskie (8 runbooków projektu)" data-short="Skille autorskie (8)" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 04 · Skille projektu (Część 1 z 2)</span>
+              <span class="slide-tag">.agents/skills/ · 8 autorskich</span>
+            </div>
+            <h2>8 autorskich skilli skrojonych dokładnie pod nasz projekt</h2>
+            <p class="lead">Skille ładują się <strong>na żądanie</strong> (nie zaśmiecają kontekstu, dopóki nie są potrzebne) i działają identycznie w <strong>GitHub Copilot</strong> oraz Antigravity. Możesz filtrować je po domenie:</p>
+          </div>
+
+          <div class="filter-bar" role="group" aria-label="Filtruj autorskie skille po domenie">
+            <button type="button" class="filter-pill" data-skill-filter="all" aria-pressed="true">Wszystkie (8)</button>
+            <button type="button" class="filter-pill" data-skill-filter="bi" aria-pressed="false">Power BI &amp; M365</button>
+            <button type="button" class="filter-pill" data-skill-filter="cli" aria-pressed="false">CLI, Joiny &amp; SQLite</button>
+            <button type="button" class="filter-pill" data-skill-filter="data" aria-pressed="false">Excel &amp; Python</button>
+            <button type="button" class="filter-pill" data-skill-filter="ops" aria-pressed="false">Git &amp; Infra</button>
+          </div>
+
+          <div class="grid-2" id="customSkillsGrid">
+            <article class="card" data-cat="bi">
+              <div class="card-title"><code>power-bi-development</code> <span class="badge badge-amber">Power BI</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Nasz główny podręcznik BI — zawiera 4 krytyczne zasady raportowe (UI/UX, brak duplikatów miarek, nazewnictwo, zapis wniosków), projektowanie schematu gwiazdy, wzorce DAX i Power Query M (<code>pDataRoot</code>, query folding Postgresa), pełny workflow <code>.pbip</code> (TMDL + PBIR), podmianę źródeł i filtrów bez przebudowy raportu (filtry sterowane tabelą <code>semi</code>/<code>anti</code>, Field Parameters) oraz optymalizację VertiPaq. Zawiera też plik referencyjny <code>m-and-dax-patterns.md</code>.</p>
+            </article>
+
+            <article class="card" data-cat="cli">
+              <div class="card-title"><code>pbi-cli-workflows</code> <span class="badge badge-teal">CLI Runbook</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Kompletna instrukcja obsługi wszystkich 16 komend <code>pbi</code>, struktury plików YAML (pipeline'y raportów, przepisy <code>recipes/</code>, przepływy <code>flows/</code>), używania flag <code>--dry-run</code>, <code>--skip-missing</code>, <code>--json</code>, regeneracji schematu VS Code (<code>pbi schema</code>) oraz dopisywania nowych wtyczek w <code>app/extensions/</code> bez edycji rdzenia CLI.</p>
+            </article>
+
+            <article class="card" data-cat="cli">
+              <div class="card-title"><code>pbi-joins-and-sqlite</code> <span class="badge badge-teal">Joiny &amp; SQLite</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Prowadzi agenta krok po kroku przez łączenie dwóch różnych źródeł (<code>pbi join</code> i YAML <code>op: join</code>: <code>left</code>, <code>right</code>, <code>inner</code>, <code>full</code>, <code>semi</code>, <code>anti</code>, <code>cross</code> z wyborem i aliasowaniem kolumn), kaskadowe mapowanie ID (<code>lookup</code> + <code>replace_when</code> + kwarantanna braków) oraz lokalną plikową bazę SQLite (<code>pbi db import|query|export|tables|drop</code> — w tym eksport do jednego wieloarkuszowego Excela dla Power BI).</p>
+            </article>
+
+            <article class="card" data-cat="data">
+              <div class="card-title"><code>excel-data-prep</code> <span class="badge badge-slate">Excel &amp; CSV</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Radzenie sobie z „trudnymi” arkuszami od zewnętrznych partnerów: scalone komórki, przesunięte nagłówki (<code>skip_rows</code>), tabele przestawne/crosstab (<code>unpivot</code>), polskie liczby i daty (<code>1 234,56 zł</code>, <code>DD.MM.YYYY</code>), zachowywanie wiodących zer (NIP/SKU/ZIP), łączenie wielu plików/arkuszy i eksport do nazwanych tabel Excela gotowych pod Power BI.</p>
+            </article>
+
+            <article class="card" data-cat="data">
+              <div class="card-title"><code>python-data-engineering</code> <span class="badge badge-slate">Python / Polars</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Pisanie szybkiego, typowanego kodu ETL w <strong>Polars</strong> (wyrażenia wektorowe zamiast pętli), atomowy zapis plików (bez uszkodzonych wyjść w połowie zapisu), walidacja jakości danych, bezpieczny parametryzowany SQL pod PostgreSQL/SQLite oraz wzorce testów jednostkowych <code>pytest</code> w <code>app/tests/</code>.</p>
+            </article>
+
+            <article class="card" data-cat="bi">
+              <div class="card-title"><code>sharepoint-integration</code> <span class="badge badge-amber">SharePoint &amp; Teams</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Obsługa obu ścieżek pobierania plików firmowych: domyślnego <code>local_sync</code> (folder zsynchronizowany przez OneDrive, w tym pliki z kanałów Teams — zero zgód IT) oraz chmurowego Graph API z oknem logowania <code>pbi auth login</code> i szyfrowaniem tokenu w <strong>Windows DPAPI</strong> poza repozytorium. Omawia też <code>SharePoint.Contents</code> w Power Query.</p>
+            </article>
+
+            <article class="card" data-cat="bi">
+              <div class="card-title"><code>power-automate-flows</code> <span class="badge badge-amber">Power Automate</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Projektowanie i utwardzanie przepływów chmurowych/desktopowych Power Automate: wyzwalacze nowych plików w SharePoint, archiwizacja załączników z maili, odświeżanie datasetów Power BI po wrzuceniu danych, obsługa błędów Try/Catch, powiadomienia Teams i dobre praktyki ALM/rozwiązań.</p>
+            </article>
+
+            <article class="card" data-cat="ops">
+              <div class="card-title"><code>git-and-workspace-ops</code> <span class="badge badge-crimson">Git &amp; Lokalne CI/CD</span></div>
+              <p class="card-sub"><strong>Co potrafi:</strong> Nawigacja po naszej infrastrukturze (Windows bez admina, VS Code, SQLite, <code>pbi flow</code>), higiena częstych lokalnych commitów, praca z hookiem <code>.githooks/pre-commit</code>, bezpieczna obsługa binarnych plików <code>.pbix</code>/<code>.xlsx</code> (unikanie konfliktów), gałęzie, tagi oraz opcjonalna synchronizacja ze zdalnym GitHub / Azure DevOps.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 5 ================= -->
+        <section class="slide" id="slajd-5" data-title="Skille z skills.sh (7) i komendy Copilota" data-short="Skille zewnętrzne &amp; /" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 05 · Skille zewnętrzne &amp; Slash-Commands</span>
+              <span class="slide-tag">skills-lock.json · 3/3 audyty Safe</span>
+            </div>
+            <h2>7 przeaudytowanych skilli z <code>skills.sh</code> + gotowe komendy <code>/</code> Copilota</h2>
+            <p class="lead">Wszystkie skille zewnętrzne są skopiowane wyłącznie do <code>.agents/skills/</code> (<code>--copy</code>, zero symlinków, zero instalacji globalnych) i przeszły 3 audyty: <strong>Gen Agent Trust Hub: Safe</strong>, <strong>Socket: 0 alerts</strong>, <strong>Snyk: Low Risk</strong>.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Skill (źródło)</th>
+                  <th>Co potrafi i jak jest dopasowany do projektu</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>powerbi-modeling</code><br><span class="badge badge-slate">github/awesome-copilot</span></td>
+                  <td>Kompleksowe modelowanie semantyczne (5 plików referencyjnych: <code>STAR-SCHEMA</code>, <code>RELATIONSHIPS</code>, <code>MEASURES-DAX</code>, <code>PERFORMANCE</code>, <code>RLS</code>). <strong>Lokalny mostek:</strong> gdy nie ma serwera Power BI MCP, Copilot stosuje te zasady bezpośrednio na naszych plikach <code>.pbip</code> (TMDL).</td>
+                </tr>
+                <tr>
+                  <td><code>power-bi-dax-optimization</code><br><span class="badge badge-slate">github/awesome-copilot</span></td>
+                  <td>Dogłębna analiza wydajności, czytelności i refaktoryzacja formuł DAX — wyłapywanie kosztownych przejść kontekstu, użycie <code>VAR</code>, <code>DIVIDE</code>, <code>COUNTROWS</code>, <code>SELECTEDVALUE</code> i spójne formatowanie.</td>
+                </tr>
+                <tr>
+                  <td><code>power-bi-model-design-review</code><br><span class="badge badge-slate">github/awesome-copilot</span></td>
+                  <td>Strukturalne checklisty audytu modelu (30-min szybki oraz pełny pre-production): spójność ziarnistości faktów, relacje 1:*, tryby składowania, rozmiar modelu, governance i RLS.</td>
+                </tr>
+                <tr>
+                  <td><code>power-bi-report-design-consultation</code><br><span class="badge badge-slate">github/awesome-copilot</span></td>
+                  <td>Projektowanie UI/UX raportów: dobór typu wykresu do pytania biznesowego, hierarchia KPI, kontrast dostępności (4.5:1), typografia, rozmieszczenie filtrów/slicerów i układ mobilny.</td>
+                </tr>
+                <tr>
+                  <td><code>xlsx</code><br><span class="badge badge-amber">anthropics/skills</span></td>
+                  <td>Pułapki <code>openpyxl</code> przy bezpośrednim budowaniu/edycji sformatowanych skoroszytów z formułami (<code>data_only=True</code>, scalone komórki, <code>_xlfn.</code>, formaty liczb, wykresy). <em>Oczyszczony z linuksowego katalogu <code>scripts/</code> (shim <code>LD_PRELOAD</code>) pod bezpieczeństwo Windowsa; do ETL nadal priorytetem jest <code>pbi</code> CLI.</em></td>
+                </tr>
+                <tr>
+                  <td><code>verification-before-completion</code><br><span class="badge badge-teal">obra/superpowers</span></td>
+                  <td>Wymusza „żelazne prawo dowodów”: agent nie może napisać „gotowe” ani „testy przechodzą”, dopóki nie uruchomi świeżej komendy weryfikacyjnej i nie odczyta jej pełnego wyniku.</td>
+                </tr>
+                <tr>
+                  <td><code>systematic-debugging</code><br><span class="badge badge-teal">obra/superpowers</span></td>
+                  <td>4-fazowa metodyka szukania przyczyny źródłowej błędu (Obserwuj → Wzorzec → Hipoteza → Minimalna poprawka + test regresji) zamiast zgadywania na ślepo.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Gotowe komendy <code>/</code> i profil agenta w czacie GitHub Copilot</h3>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">Komendy <code>/</code> (<code>.github/prompts/</code>)</div>
+              <ul>
+                <li><code>/new-report &lt;nazwa&gt;</code> — skanuje istniejące raporty pod kątem stylu, pyta o UI/UX i nazewnictwo miarek, uruchamia <code>pbi init</code>, buduje pipeline + <code>.pbip</code> i na końcu pyta o zapis wniosków jako skill.</li>
+                <li><code>/prepare-data &lt;ścieżka&gt;</code> — bada surowy plik (<code>pbi inspect</code>), dobiera przepis <code>transform</code> / <code>join</code> / SQLite i raportuje zmiany ID oraz kwarantannę.</li>
+                <li><code>/review-pbip &lt;raport&gt;</code> — audytuje model TMDL (w tym duplikaty i nadmiar miarek), DAX oraz układ UI/UX stron PBIR.</li>
+                <li><code>/local-checkpoint</code> — odpala <code>pbi flow run local-ci</code>, sprawdza <code>git status</code> pod kątem wycieku sekretów/danych i zapisuje czysty lokalny commit.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Dedykowany agent: <strong>Power BI Developer</strong></div>
+              <p class="card-sub">Zdefiniowany w <code>.github/agents/powerbi-dev.agent.md</code> — wybierasz go z listy rozwijanej w Copilot Chat. Łączy naszą polsko-angielską konwencję, zasady <code>app/</code> vs <code>data/</code>, wszystkie 4 krytyczne zasady raportowe, obsługę <code>pbi</code> CLI i wszystkie 15 skilli w jednym wyspecjalizowanym trybie.</p>
+              <div class="callout" style="margin-block-end:0">
+                <strong>Jak sprawdzić w VS Code na Windows:</strong> naciśnij <code>Ctrl+Shift+P</code> → wpisz <strong><code>Chat: Open Customizations</code></strong>. Zobaczysz wszystkie instrukcje, prompty <code>/</code>, agenta i 15 skilli załadowanych z projektu.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 6 ================= -->
+        <section class="slide" id="slajd-6" data-title="Komendy CLI pbi (cz. 1: ETL, Transform, Join)" data-short="Komendy CLI (1/2)" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 06 · Narzędzie CLI pbi (Część 1 z 2)</span>
+              <span class="slide-tag">Diagnostyka · ETL · Transformacje · Joiny</span>
+            </div>
+            <h2>Jak działają komendy CLI <code>pbi</code> — dane, przepisy i łączenia</h2>
+            <p class="lead">Każda komenda zwraca <strong>czytelny komunikat dla człowieka i agenta</strong> (dokładne podmiany <code>X → Y</code>, brakujące klucze, folder docelowy przy braku pliku wejściowego oraz pełne ścieżki wyjść). Użyj wyszukiwarki poniżej:</p>
+          </div>
+
+          <div class="filter-bar">
+            <input type="search" id="cmdSearch" class="search-input" placeholder="Filtruj komendy (np. join, transform, skip-missing, json, profile, init)..." aria-label="Filtruj komendy CLI">
+          </div>
+
+          <div class="table-wrap">
+            <table id="cmdTable">
+              <thead>
+                <tr>
+                  <th>Komenda</th>
+                  <th>Działanie i kluczowe flagi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>pbi doctor</code></td>
+                  <td>Sprawdza wersję Pythona, obecność <code>.env</code>, katalog <code>SHAREPOINT_SYNC_DIR</code>, załadowane pluginy z <code>app/extensions/</code> oraz pakiety opcjonalne.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi list [typ]</code></td>
+                  <td>Wypisuje pipeline'y, przepisy (<code>recipes</code>) lub zarejestrowane komponenty: <code>connectors</code>, <code>transforms</code>, <code>validators</code>, <code>writers</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi inspect &lt;plik&gt;</code></td>
+                  <td>Szybki podgląd CSV, XLSX/XLSM, Parquet, JSON i SQLite — pokazuje arkusze, nazwane tabele Excela, typy kolumn, liczby nulli i próbkę wierszy.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi profile &lt;plik&gt;</code></td>
+                  <td>Generuje samodzielny raport HTML jakości danych (100% offline, wykresy braków i próbki) do <code>data/02_staging/profile_*.html</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi init &lt;nazwa&gt;</code></td>
+                  <td>Tworzy szkielet nowego raportu w <code>app/reports/&lt;nazwa&gt;/</code> (<code>pbip/</code>, <code>pbix/</code>, <code>pipelines/</code>, <code>README.md</code>) + folder <code>data/01_raw/&lt;nazwa&gt;/</code> (lub <code>--type recipe</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>pbi validate &lt;cel | --all&gt;</code></td>
+                  <td>Waliduje definicje YAML (wykrywa też duplikaty kluczy!), zależności, hooki Pythona oraz projekty <code>.pbip</code> (wcięcia TAB w TMDL i poprawność PBIR JSON).</td>
+                </tr>
+                <tr>
+                  <td><code>pbi run &lt;cel | --all&gt;</code></td>
+                  <td>Uruchamia pipeline'y ETL, sprawdza jakość i zapisuje atomowo wyjścia w <code>data/03_curated/</code>. Kluczowe flagi: <code>--skip-missing</code> (bezpieczny tryb offline), <code>--dry-run</code>, <code>--json</code>, <code>--dataset X</code>, <code>--param k=v</code>, <code>--fail-fast</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi transform &lt;plik&gt; --recipe &lt;r&gt;</code></td>
+                  <td>Przerabia zewnętrzny plik Excel/CSV według przepisu z <code>app/recipes/</code> (kaskadowe mapowanie ID <code>lookup</code>, reguły <code>replace_when</code>, kwarantanna braków) i wypisuje audyt zmian (<code>--output</code>, <code>--json</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>pbi join &lt;lewy&gt; &lt;prawy&gt;</code></td>
+                  <td>Łączy dwa różne źródła (CSV, Excel, Parquet, SQLite) w trybach <code>--how left|right|inner|full|semi|anti|cross</code>, z wyborem i zmianą nazw kolumn (<code>--left-cols "A:alias"</code>, <code>--right-cols</code>, <code>--as-strings</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>pbi diff &lt;przed&gt; &lt;po&gt;</code></td>
+                  <td>Porównuje dwa pliki (zmiany kolumn, liczby wierszy oraz dokładne różnice wartości po kluczu <code>--key col1,col2</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>pbi schema</code></td>
+                  <td>Regeneruje <code>app/schemas/pipeline.schema.json</code> — uruchom po dodaniu nowej transformacji/konektora w <code>app/extensions/</code>, żeby odświeżyć autouzupełnianie YAML w VS Code.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Przykład: przeróbka zewnętrznego Excela oraz join CSV + Excel</h3>
+          <div class="copyable">
+            <span class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="code-cli-1" aria-label="Kopiuj komendy transform i join">Kopiuj</button>
+              <span class="tip" role="status"></span>
+            </span>
+            <pre tabindex="0"><code id="code-cli-1"># 1. Przeróbka zewnętrznego Excela z kaskadowym mapowaniem ID i kwarantanną:
+pbi transform data/samples/external-orders/raw_orders_2026_03.xlsx `
+  --recipe external-orders `
+  --output data/03_curated/external-orders/orders_clean.xlsx
+
+# 2. Join dwóch źródeł (CSV + słownik Excel) z wyborem i aliasowaniem kolumn:
+pbi join data/samples/sales-demo/sales_2026_01.csv data/mappings/products_map.xlsx `
+  --left-on SKU --right-on vendor_code --how left --as-strings `
+  --left-cols "Nr zamówienia:order_id,SKU:vendor_sku,Kwota netto:amount" `
+  --right-cols "canonical_sku,product_category:category" `
+  --output data/03_curated/merged_sales.xlsx</code></pre>
+          </div>
+
+          <h3>Zarejestrowane klocki YAML (silnik deklaratywny)</h3>
+          <div class="chips" aria-label="Zarejestrowane konektory, transformacje, walidatory i writery">
+            <span class="badge badge-amber">Konektory (4)</span>
+            <span class="chip">local_file</span><span class="chip">database</span><span class="chip">sharepoint</span><span class="chip">calendar</span>
+            <span class="badge badge-teal">Writery (5)</span>
+            <span class="chip">xlsx</span><span class="chip">csv</span><span class="chip">sqlite</span><span class="chip">parquet</span><span class="chip">json</span>
+            <span class="badge badge-crimson">Walidatory (8)</span>
+            <span class="chip">required_columns</span><span class="chip">not_empty</span><span class="chip">min_rows</span><span class="chip">no_nulls</span><span class="chip">unique</span><span class="chip">accepted_values</span><span class="chip">value_range</span><span class="chip">valid_nip</span>
+          </div>
+          <div class="chips">
+            <span class="badge badge-slate">Transformacje (27)</span>
+            <span class="chip">clean_columns</span><span class="chip">trim</span><span class="chip">clean_numbers</span><span class="chip">parse_dates</span><span class="chip">cast</span><span class="chip">rename</span><span class="chip">select</span><span class="chip">drop</span><span class="chip">filter</span><span class="chip">deduplicate</span><span class="chip">fill_nulls</span><span class="chip">map_values</span><span class="chip">derive</span><span class="chip">unpivot</span><span class="chip">sort</span><span class="chip">add_metadata</span><span class="chip">python</span><span class="chip">join</span><span class="chip">lookup</span><span class="chip">replace_when</span><span class="chip">replace_text</span><span class="chip">normalize_text</span><span class="chip">normalize_nip</span><span class="chip">split_column</span><span class="chip">surrogate_key</span><span class="chip">aggregate</span><span class="chip">quarantine</span>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 7 ================= -->
+        <section class="slide" id="slajd-7" data-title="Komendy CLI pbi (cz. 2: SQLite, PBIP, Flow, M365)" data-short="Komendy CLI (2/2)" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 07 · Narzędzie CLI pbi (Część 2 z 2)</span>
+              <span class="slide-tag">pbi db · pbi pbip · pbi flow · pbi auth/sharepoint</span>
+            </div>
+            <h2>Lokalny SQLite, zarządzanie <code>.pbip</code>, lokalne CI/CD i Microsoft 365</h2>
+            <p class="lead">Cztery moduły subkomend zaprojektowane specjalnie pod ograniczone środowisko korporacyjne Windows (brak serwera DB, brak chmurowego CI/CD, uwierzytelnianie kontem firmowym w DPAPI).</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">1. Lokalny SQLite bez instalacji serwera — <code>pbi db</code> <span class="badge badge-teal">Plik .sqlite</span></div>
+              <p class="card-sub">Przechowuje tabele w jednym pliku <code>data/02_staging/warehouse.sqlite</code> (można go oglądać w VS Code przez <strong>SQLite Viewer</strong> i <strong>SQLTools</strong>), a do Power BI eksportuje gotowe XLSX/CSV bez sterownika ODBC:</p>
+              <div class="copyable">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-db" aria-label="Kopiuj komendy pbi db">Kopiuj</button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre tabindex="0"><code id="code-db"># Import plików do tabel z indeksami (replace | append | fail)
+pbi db import "data/samples/sales-demo/sales_*.csv" --table raw_sales --sep ";" --as-strings --index sku
+pbi db import data/mappings/products_map.xlsx --table dim_products --as-strings
+pbi db tables
+
+# Zapytanie SQL / eksport do plików albo jednego wieloarkuszowego Excela:
+pbi db query "SELECT sku, COUNT(*) AS cnt FROM raw_sales GROUP BY sku"
+pbi db export --all --format both --output data/03_curated/sqlite
+pbi db export --all --single-workbook data/03_curated/sqlite/pbi_model.xlsx</code></pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">2. Projekty raportów dla agentów — <code>pbi pbip</code> <span class="badge badge-amber">TMDL + PBIR</span></div>
+              <p class="card-sub">Pozwala agentom bezpiecznie przeglądać, rozszerzać i walidować strukturę raportu w tekstowych plikach <code>app/reports/&lt;nazwa&gt;/pbip/</code>:</p>
+              <div class="copyable">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-pbip" aria-label="Kopiuj komendy pbi pbip">Kopiuj</button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre tabindex="0"><code id="code-pbip"># Podgląd tabel, kolumn, miar DAX, relacji i stron PBIR:
+pbi pbip inspect sales-demo
+
+# Dodanie wygenerowanej tabeli XLSX/CSV jako plik .tmdl z partycją M:
+pbi pbip add-table sales-demo data/03_curated/sales-demo/fact_sales.csv
+
+# Zmiana ścieżki pDataRoot na komputerze Windows:
+pbi pbip set-param sales-demo pDataRoot "C:\repos\pbi-development\data\03_curated"
+
+# Walidacja wcięć TAB w .tmdl oraz poprawności JSON PBIR:
+pbi pbip validate sales-demo</code></pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">3. Lokalne CI/CD i nasłuch folderów — <code>pbi flow</code> <span class="badge badge-slate">Bez chmury</span></div>
+              <p class="card-sub">Zastępuje GitHub Actions / Azure Pipelines lokalnie na komputerze oraz automatycznie przetwarza nowo wrzucone pliki (np. z OneDrive):</p>
+              <div class="copyable">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-flow" aria-label="Kopiuj komendy pbi flow">Kopiuj</button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre tabindex="0"><code id="code-flow">pbi flow list
+pbi flow run local-ci          # validate + ruff + pytest (bramka przed commitem)
+pbi flow run daily-bi          # 7-etapowy przebieg BI + SQLite + raport HTML
+pbi flow run daily-bi --only validate,sales-demo
+pbi flow run daily-bi --from-step export-sqlite
+
+# Obserwowanie folderu (lub --once pod Harmonogram zadań Windows):
+pbi flow watch data/01_raw/inbox --recipe external-orders --pattern "*.xlsx"</code></pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">4. Konto Microsoft 365 &amp; SharePoint — <code>pbi auth</code> / <code>sharepoint</code> <span class="badge badge-crimson">Windows DPAPI</span></div>
+              <p class="card-sub">Obsługuje lokalną synchronizację OneDrive (<code>local_sync</code>) oraz delegowane logowanie w oknie przeglądarki z zaszyfrowanym cache tokenu w <strong>Windows DPAPI</strong> (poza Git!):</p>
+              <div class="copyable">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-sp" aria-label="Kopiuj komendy pbi auth i sharepoint">Kopiuj</button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre tabindex="0"><code id="code-sp"># Jednorazowe logowanie kontem firmowym (wymaga .[sharepoint] oraz ID w .env):
+pbi auth login
+pbi auth status
+
+# Przeglądanie witryn, plików udostępnionych Tobie i pobieranie:
+pbi sharepoint sites --search "Finanse"
+pbi sharepoint shared --pattern "*.xlsx"
+pbi sharepoint download "Raporty/2026/dane.xlsx" --to data/01_raw/</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 8 ================= -->
+        <section class="slide" id="slajd-8" data-title="Uruchomienie projektu na Windows" data-short="Start na Windows" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 08 · Instalacja i pierwszy start</span>
+              <span class="slide-tag">Windows 10/11 · PowerShell · VS Code</span>
+            </div>
+            <h2>Jak uruchomić projekt na Windows (krok po kroku, bez praw admina)</h2>
+            <p class="lead">Wymagane na start: <strong>Python 3.11+</strong> (przy instalacji zaznacz <em>py launcher</em> i <em>Add to PATH</em>), <strong>VS Code</strong> oraz <strong>Git</strong>. Nie instalujesz żadnych baz ani sterowników ODBC.</p>
+          </div>
+
+          <ol class="steps">
+            <li>
+              <span class="step-badge">1</span>
+              <div>
+                <strong>Jednorazowy setup środowiska i włączenie lokalnego hooka Git</strong>
+                <div class="copyable">
+                  <span class="copy">
+                    <button type="button" class="copy-button" command="--copy" commandfor="code-win-1" aria-label="Kopiuj komendy setupu Windows">Kopiuj</button>
+                    <span class="tip" role="status"></span>
+                  </span>
+                  <pre tabindex="0"><code id="code-win-1">cd C:\repos\pbi-development
+
+# Jeśli PowerShell blokuje uruchamianie skryptów lokalnych (jednorazowo):
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+# Tworzy .venv, instaluje pbi + postgres + dev, kopiuje .env.example -&gt; .env, odpala pbi doctor:
+.\app\scripts\setup.ps1
+# (Opcjonalnie z obsługą SharePoint Graph + DPAPI: .\app\scripts\setup.ps1 -WithSharePointGraph)
+
+# Włącz lokalny hook pre-commit (ochrona przed commitem sekretów i danych):
+git config core.hooksPath .githooks
+
+# Aktywuj .venv w bieżącym oknie PowerShell:
+.\.venv\Scripts\Activate.ps1</code></pre>
+                </div>
+              </div>
+            </li>
+
+            <li>
+              <span class="step-badge">2</span>
+              <div>
+                <strong>Otwórz folder w VS Code, zainstaluj rozszerzenia i sprawdź GitHub Copilot</strong>
+                <ul>
+                  <li>Otwórz katalog <code>C:\repos\pbi-development</code> w VS Code i kliknij <strong>Install All</strong> (albo <code>Ctrl+Shift+X</code> → <code>@recommended</code> → chmurka <em>Install Workspace Recommended Extensions</em>).</li>
+                  <li>Wybierz interpreter Pythona: <code>Ctrl+Shift+P</code> → <strong>Python: Select Interpreter</strong> → <code>.\.venv\Scripts\python.exe</code>.</li>
+                  <li>Sprawdź załadowane pliki Copilota: <code>Ctrl+Shift+P</code> → <strong>Chat: Open Customizations</strong> (zobaczysz instrukcje, 4 prompty <code>/</code>, agenta <em>Power BI Developer</em> i 15 skilli).</li>
+                </ul>
+              </div>
+            </li>
+
+            <li>
+              <span class="step-badge">3</span>
+              <div>
+                <strong>Uruchom testy i podgląd wizualny (bez wpisywania komend!)</strong>
+                <ul>
+                  <li><strong>Domyślny przycisk <code>F5</code></strong> (lub <code>Ctrl+Shift+B</code>): uruchamia <code>pbi run --all --skip-missing</code> — przelicza wszystkie gotowe lokalne pipeline'y offline i bezpiecznie pomija raporty bez wrzuconych plików.</li>
+                  <li><strong>Panel testów (ikona kolby po lewej):</strong> kliknij <strong>▶ Run Tests</strong>, aby zobaczyć wizualnie wszystkie 34 testy <code>pytest</code>.</li>
+                  <li><strong>Pełne demo + raport HTML + SQLite:</strong> <code>Ctrl+Shift+P</code> → <em>Tasks: Run Task</em> → <code>pbi: flow run daily-bi</code>, a następnie:
+                    <div class="copyable" style="margin-block-end:0.25rem">
+                      <span class="copy">
+                        <button type="button" class="copy-button" command="--copy" commandfor="code-win-2" aria-label="Kopiuj otwieranie raportu profilowania HTML">Kopiuj</button>
+                        <span class="tip" role="status"></span>
+                      </span>
+                      <pre tabindex="0"><code id="code-win-2">start data\02_staging\profile_warehouse.html</code></pre>
+                    </div>
+                    W drzewie VS Code kliknij <code>data/02_staging/warehouse.sqlite</code> (SQLite Viewer) oraz <code>data/03_curated/sqlite/pbi_model.xlsx</code> (Excel Viewer — <strong>nie blokuje pliku</strong> jak MS Excel!).
+                  </li>
+                </ul>
+              </div>
+            </li>
+          </ol>
+
+          <div class="callout warn" style="margin-block-end:0">
+            <strong>Ważna uwaga na Windows:</strong> Przed ponownym uruchomieniem <code>pbi run</code>, <code>pbi transform</code> lub <code>pbi db export</code> zamknij pliki <code>.xlsx</code> z <code>data/03_curated/</code> w aplikacji MS Excel — Windows blokuje otwarte skoroszyty przed nadpisaniem. Do samego podglądu używaj wbudowanego w VS Code <strong>Excel Viewer</strong>.
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 9 ================= -->
+        <section class="slide" id="slajd-9" data-title="Scenariusze praktyczne (cz. 1: Nowy raport, Excel, Joiny)" data-short="Scenariusze (1/2)" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 09 · Playbooki robocze (Część 1 z 2)</span>
+              <span class="slide-tag">Nowy raport · Zewnętrzny Excel · Joiny / SQLite</span>
+            </div>
+            <h2>Co robić w najczęstszych scenariuszach — część 1</h2>
+            <p class="lead">Gotowe receptury krok po kroku do stosowania na co dzień w VS Code z GitHub Copilot i <code>pbi</code> CLI. Kliknij scenariusz, aby rozwinąć lub zwinąć:</p>
+          </div>
+
+          <details class="playbook" open>
+            <summary>
+              <span>Scenariusz A: Zaczynam nowy raport w monorepo (np. <code>b2b-people</code>)</span>
+              <span class="badge badge-amber">Copilot /new-report</span>
+            </summary>
+            <div class="playbook-body">
+              <ol>
+                <li>W czacie GitHub Copilot wybierz agenta <strong>Power BI Developer</strong> i wpisz <code>/new-report b2b-people</code> (albo z terminala: <code>pbi init b2b-people</code>).</li>
+                <li>Agent sprawdzi istniejące raporty i <strong>zapyta Cię o styl wizualny (UI/UX) oraz styl nazewnictwa miarek</strong> (proponując styl z innego raportu lub Twój nowy standard).</li>
+                <li>Wrzuć lokalne pliki źródłowe do nowo utworzonego folderu <code>data/01_raw/b2b-people/</code> (jeśli raport łączy się też z bazą danych — podepniesz ją bezpośrednio w Power BI Desktop lub przez <code>.env</code>).</li>
+                <li>Agent zrobi <code>pbi inspect</code>, zbuduje pipeline <code>app/reports/b2b-people/pipelines/main.yaml</code>, wygeneruje czyste tabele w <code>data/03_curated/b2b-people/</code> i doda je do TMDL przez <code>pbi pbip add-table</code>.</li>
+                <li>Na koniec otwierasz <code>app/reports/b2b-people/pbip/b2b-people.pbip</code> w <strong>Power BI Desktop</strong> → <strong>Refresh</strong> → <strong>Publish</strong> (lub zapisujesz kopię <code>.pbix</code> do <code>app/reports/b2b-people/pbix/</code>).</li>
+                <li>Po zakończeniu raportu agent zapyta, czy zapisać wyciągnięte wnioski jako nowy skill na przyszłość i zrobi lokalny commit (<code>/local-checkpoint</code>).</li>
+              </ol>
+            </div>
+          </details>
+
+          <details class="playbook" open>
+            <summary>
+              <span>Scenariusz B: Dostałem zewnętrzny plik Excel z innymi ID do wstępnej przeróbki</span>
+              <span class="badge badge-teal">pbi transform + kwarantanna</span>
+            </summary>
+            <div class="playbook-body">
+              <ol>
+                <li>Zapisz surowy plik w <code>data/01_raw/</code> (nie edytuj go ręcznie) i podejrzyj strukturę: <code>pbi inspect data/01_raw/plik.xlsx</code>.</li>
+                <li>Zaktualizuj słownik mapowań w <code>data/mappings/</code> (np. <code>clients_map.xlsx</code>) lub poproś Copilota komendą <code>/prepare-data data/01_raw/plik.xlsx</code> o przygotowanie przepisu w <code>app/recipes/</code>.</li>
+                <li>Uruchom transformację — CLI wypisze dokładny audyt podmian (<code>zmieniono ID X → Y</code>), braki dopasowania oraz ścieżki wyjść:
+                  <div class="copyable">
+                    <span class="copy">
+                      <button type="button" class="copy-button" command="--copy" commandfor="code-sc-b" aria-label="Kopiuj komendę transform z json">Kopiuj</button>
+                      <span class="tip" role="status"></span>
+                    </span>
+                    <pre tabindex="0"><code id="code-sc-b">pbi transform data/01_raw/plik.xlsx --recipe external-orders `
+  --output data/03_curated/external-orders/clean.xlsx</code></pre>
+                  </div>
+                </li>
+                <li>Sprawdź ewentualny plik kwarantanny w <code>data/02_staging/*_unmapped*.xlsx</code>, uzupełnij brakujące ID w <code>data/mappings/</code> i uruchom ponownie. Zweryfikuj różnice przez <code>pbi diff przed.xlsx po.xlsx --key order_id</code>.</li>
+              </ol>
+            </div>
+          </details>
+
+          <details class="playbook" open>
+            <summary>
+              <span>Scenariusz C: Łączenie 2 różnych źródeł (Excel + CSV) lub analiza SQL przez lokalny SQLite</span>
+              <span class="badge badge-slate">pbi join / pbi db</span>
+            </summary>
+            <div class="playbook-body">
+              <div class="grid-2">
+                <div>
+                  <strong>Jednorazowy / szybki join 2 plików:</strong>
+                  <div class="copyable">
+                    <span class="copy">
+                      <button type="button" class="copy-button" command="--copy" commandfor="code-sc-c1" aria-label="Kopiuj przykład pbi join">Kopiuj</button>
+                      <span class="tip" role="status"></span>
+                    </span>
+                    <pre tabindex="0"><code id="code-sc-c1">pbi join lewy.csv prawy.xlsx `
+  --left-on SKU --right-on vendor_code `
+  --how left --as-strings `
+  --left-cols "order_id,SKU:kod,amount" `
+  --right-cols "canonical_sku,category" `
+  --output data/03_curated/wynik.xlsx</code></pre>
+                  </div>
+                  <p class="card-sub">Tip: <code>--how anti</code> pokazuje wiersze z lewego pliku, których brakuje w prawym; <code>--how semi</code> działa jak lista dozwolonych filtrów.</p>
+                </div>
+                <div>
+                  <strong>Wiele tabel + SQL bez serwera bazodanowego:</strong>
+                  <div class="copyable">
+                    <span class="copy">
+                      <button type="button" class="copy-button" command="--copy" commandfor="code-sc-c2" aria-label="Kopiuj przykład pbi db">Kopiuj</button>
+                      <span class="tip" role="status"></span>
+                    </span>
+                    <pre tabindex="0"><code id="code-sc-c2">pbi db import "data/01_raw/sales_*.csv" --table sales --sep ";" --as-strings
+pbi db import data/mappings/clients_map.xlsx --table clients --as-strings
+pbi db export --all --single-workbook data/03_curated/sqlite/pbi_model.xlsx</code></pre>
+                  </div>
+                  <p class="card-sub">Power BI Desktop podpina <code>pbi_model.xlsx</code> bez żadnego sterownika SQLite ODBC — każdy arkusz jest nazwaną tabelą Excela.</p>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================= SLAJD 10 ================= -->
+        <section class="slide" id="slajd-10" data-title="Scenariusze praktyczne (cz. 2: Audyt, SharePoint, Automatyzacja, Troubleshooting)" data-short="Scenariusze (2/2)" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 10 · Playbooki robocze (Część 2 z 2)</span>
+              <span class="slide-tag">Audyt PBIP · SharePoint · Task Scheduler · Troubleshooting</span>
+            </div>
+            <h2>Co robić w kolejnych scenariuszach + szybkie rozwiązywanie problemów</h2>
+            <p class="lead">Praca na istniejącym raporcie, bezpieczne pobieranie plików z Microsoft 365, harmonogram zadań na Windows oraz najczęstsze błędy i ich rozwiązania.</p>
+          </div>
+
+          <div class="grid-2">
+            <details class="playbook" open>
+              <summary>
+                <span>Scenariusz D: Przegląd i refaktoryzacja raportu <code>.pbip</code></span>
+                <span class="badge badge-amber">/review-pbip</span>
+              </summary>
+              <div class="playbook-body">
+                <ol>
+                  <li>Wpisz w Copilot Chat <code>/review-pbip &lt;nazwa-raportu&gt;</code>.</li>
+                  <li>Agent odpali <code>pbi pbip inspect</code> i <code>pbi pbip validate</code>, sprawdzi schemat gwiazdy, wyłapie zduplikowane lub zbędne miarki DAX, niezgodności nazewnictwa oraz kwestie UI/UX.</li>
+                  <li>Przed większą zmianą układu wizualnego lub nazw zapyta o akceptację, a po poprawkach ponownie uruchomi <code>pbi flow run local-ci</code>.</li>
+                </ol>
+              </div>
+            </details>
+
+            <details class="playbook" open>
+              <summary>
+                <span>Scenariusz E: Pliki z SharePoint / kanału Microsoft Teams</span>
+                <span class="badge badge-teal">OneDrive lub DPAPI</span>
+              </summary>
+              <div class="playbook-body">
+                <ul>
+                  <li><strong>Najprostsza ścieżka (bez zgód IT):</strong> kliknij <em>Synchronizuj</em> w SharePoint/Teams, wpisz lokalną ścieżkę w <code>.env</code> jako <code>SHAREPOINT_SYNC_DIR</code> i korzystaj z domyślnego <code>auth: local_sync</code>.</li>
+                  <li><strong>Ścieżka chmurowa (konto firmowe):</strong> zainstaluj <code>.[postgres,sharepoint,dev]</code>, wpisz <code>SHAREPOINT_TENANT_ID</code> i <code>SHAREPOINT_CLIENT_ID</code> w <code>.env</code>, uruchom <code>pbi auth login</code> (token szyfrowany w <strong>Windows DPAPI</strong>) i pobieraj przez <code>pbi sharepoint download</code>.</li>
+                </ul>
+              </div>
+            </details>
+
+            <details class="playbook" open>
+              <summary>
+                <span>Scenariusz F: Cykliczne odświeżanie danych w Windows Task Scheduler</span>
+                <span class="badge badge-slate">Automatyzacja</span>
+              </summary>
+              <div class="playbook-body">
+                <p class="card-sub">Utwórz zadanie w <strong>Harmonogramie zadań Windows</strong> bez użycia chmury:</p>
+                <div class="copyable">
+                  <span class="copy">
+                    <button type="button" class="copy-button" command="--copy" commandfor="code-sc-f" aria-label="Kopiuj argumenty Task Scheduler">Kopiuj</button>
+                    <span class="tip" role="status"></span>
+                  </span>
+                  <pre tabindex="0"><code id="code-sc-f"># Program / skrypt: powershell.exe
+# Rozpocznij w:     C:\repos\pbi-development
+# Argumenty:
+-NoProfile -ExecutionPolicy Bypass -File "C:\repos\pbi-development\app\scripts\run-flow.ps1" -Flow daily-bi</code></pre>
+                </div>
+                <p class="card-sub">Wrapper sam wymusza UTF-8, odpala <code>.venv\Scripts\pbi.exe</code> i zapisuje logi przebiegów do <code>logs/</code>.</p>
+              </div>
+            </details>
+
+            <details class="playbook" open>
+              <summary>
+                <span>Scenariusz G: Własna logika Pythona i bezpieczny checkpoint Git</span>
+                <span class="badge badge-crimson">Rozbudowa &amp; Git</span>
+              </summary>
+              <div class="playbook-body">
+                <ul>
+                  <li><strong>Logika jednego raportu:</strong> dopisz funkcję w <code>app/reports/&lt;nazwa&gt;/pipelines/transforms.py</code> i wywołaj <code>op: python</code> w <code>main.yaml</code>.</li>
+                  <li><strong>Nowy klocek wielokrotnego użytku:</strong> dodaj plik <code>.py</code> w <code>app/extensions/</code> (wzór: <code>pl_helpers.py</code>) i uruchom <code>pbi schema</code>.</li>
+                  <li><strong>Zapis wersji:</strong> wpisz w Copilocie <code>/local-checkpoint</code> albo uruchom <code>pbi flow run local-ci</code> → <code>git status</code> → <code>git add ...</code> → <code>git commit -m "..."</code>.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+
+          <h3>Szybka diagnostyka częstych problemów na Windows</h3>
+          <div class="table-wrap" style="margin-block-end:0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Objaw / błąd</th>
+                  <th>Przyczyna i szybkie rozwiązanie</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>PermissionError</code> przy zapisie <code>.xlsx</code></td>
+                  <td>Plik jest otwarty w MS Excel. Zamknij Excela i uruchom ponownie (do podglądu używaj <strong>Excel Viewer</strong> w VS Code).</td>
+                </tr>
+                <tr>
+                  <td><code>pbi</code> nie jest rozpoznawane w terminalu</td>
+                  <td>Środowisko nieaktywne — wpisz <code>.\.venv\Scripts\Activate.ps1</code> lub wywołaj bezpośrednio <code>.\.venv\Scripts\pbi.exe</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi pbip validate</code> zgłasza błąd spacji</td>
+                  <td>Plik <code>.tmdl</code> ma wcięcia spacjami zamiast znaków <strong>TAB</strong> — zamień wcięcia na tabulatory i uruchom <code>pbi pbip validate</code> ponownie.</td>
+                </tr>
+                <tr>
+                  <td><code>pre-commit</code> zablokował commit</td>
+                  <td>W stagingu jest plik z <code>.env</code>, <code>*.dpapi</code> lub <code>data/01_raw|02_staging|03_curated</code> albo nie przeszedł <code>pbi validate --all</code> / <code>ruff</code>. Cofnij z stagingu <code>git reset HEAD &lt;plik&gt;</code> i napraw błąd.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi run --all</code> zgłasza brak pliku wejściowego</td>
+                  <td>Użyj trybu domyślnego <code>pbi run --all --skip-missing</code> (lub wrzuć brakujący plik do ścieżki wskazanej w komunikacie CLI).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Bottom Slide Controls -->
+      <footer class="stage-footer" aria-label="Nawigacja między slajdami">
+        <button type="button" class="btn" id="prevBtnBottom">← Poprzedni slajd</button>
+        <span class="card-sub" id="footerHint">Użyj strzałek ← / → lub Ctrl+F (automatycznie przeskakuje do pasującego slajdu)</span>
+        <button type="button" class="btn btn-primary" id="nextBtnBottom">Następny slajd →</button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const toc = document.getElementById('toc');
+      const rail = document.getElementById('rail');
+      const railToggle = document.getElementById('railToggle');
+      const slideCounter = document.getElementById('slideCounter');
+      const topbarTitle = document.getElementById('topbarTitle');
+      const progressBar = document.getElementById('progressBar');
+      const toggleAllBtn = document.getElementById('toggleAllBtn');
+      const printBtn = document.getElementById('printBtn');
+      const prevBtns = [document.getElementById('prevBtnTop'), document.getElementById('prevBtnBottom')];
+      const nextBtns = [document.getElementById('nextBtnTop'), document.getElementById('nextBtnBottom')];
+
+      let currentIndex = 0;
+      let allPagesMode = false;
+
+      // Build sidebar TOC
+      const tocButtons = slides.map((slide, idx) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const num = String(idx + 1).padStart(2, '0');
+        btn.innerHTML = `<span class="toc-num">${num}</span><span>${slide.dataset.short}<span class="toc-sub">${slide.dataset.title}</span></span>`;
+        btn.addEventListener('click', () => {
+          if (allPagesMode) {
+            slide.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setActiveMeta(idx);
+          } else {
+            goToSlide(idx);
+          }
+          closeRail();
+        });
+        li.appendChild(btn);
+        toc.appendChild(li);
+        return btn;
+      });
+
+      function setActiveMeta(index) {
+        currentIndex = index;
+        const slide = slides[index];
+        slideCounter.textContent = `Slajd ${index + 1} / ${slides.length}`;
+        topbarTitle.textContent = slide.dataset.title;
+        progressBar.style.inlineSize = `${((index + 1) / slides.length) * 100}%`;
+
+        tocButtons.forEach((btn, i) => {
+          if (i === index) btn.setAttribute('aria-current', 'step');
+          else btn.removeAttribute('aria-current');
+        });
+
+        prevBtns.forEach((b) => (b.disabled = allPagesMode || index === 0));
+        nextBtns.forEach((b) => (b.disabled = allPagesMode || index === slides.length - 1));
+      }
+
+      function applySlideVisibility(index) {
+        slides.forEach((s, i) => {
+          if (i === index) {
+            s.removeAttribute('hidden');
+          } else {
+            s.setAttribute('hidden', 'until-found');
+          }
+        });
+        setActiveMeta(index);
+      }
+
+      function goToSlide(targetIndex, { updateHash = true, animate = true } = {}) {
+        const clamped = Math.max(0, Math.min(slides.length - 1, targetIndex));
+        if (clamped === currentIndex && !slides[clamped].hasAttribute('hidden')) {
+          setActiveMeta(clamped);
+          return;
+        }
+        const direction = clamped >= currentIndex ? 'forward' : 'backward';
+        const updateDOM = () => {
+          applySlideVisibility(clamped);
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        };
+
+        if (animate && !allPagesMode && typeof document.startViewTransition === 'function') {
+          try {
+            document.startViewTransition({ update: updateDOM, types: [direction] });
+          } catch {
+            updateDOM();
+          }
+        } else {
+          updateDOM();
+        }
+
+        if (updateHash) {
+          history.replaceState(null, '', `#${slides[clamped].id}`);
+        }
+      }
+
+      // Browser native Ctrl+F support for hidden="until-found" slides
+      slides.forEach((slide, idx) => {
+        slide.addEventListener('beforematch', () => {
+          if (!allPagesMode) {
+            goToSlide(idx, { animate: false });
+          }
+        });
+      });
+
+      // Hash navigation
+      function syncFromHash() {
+        const hash = window.location.hash.replace('#', '');
+        if (!hash) return;
+        const found = slides.findIndex((s) => s.id === hash);
+        if (found >= 0) goToSlide(found, { updateHash: false, animate: false });
+      }
+      window.addEventListener('hashchange', syncFromHash);
+
+      // Prev / Next controls
+      prevBtns.forEach((b) => b.addEventListener('click', () => goToSlide(currentIndex - 1)));
+      nextBtns.forEach((b) => b.addEventListener('click', () => goToSlide(currentIndex + 1)));
+
+      // Toggle all-pages / presentation mode
+      toggleAllBtn.addEventListener('click', () => {
+        allPagesMode = !allPagesMode;
+        document.body.classList.toggle('all-pages-mode', allPagesMode);
+        toggleAllBtn.classList.toggle('btn-active', allPagesMode);
+        toggleAllBtn.setAttribute('aria-pressed', String(allPagesMode));
+        toggleAllBtn.textContent = allPagesMode ? 'Tryb prezentacji' : 'Wszystkie strony';
+        if (!allPagesMode) {
+          applySlideVisibility(currentIndex);
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        } else {
+          setActiveMeta(currentIndex);
+        }
+      });
+
+      printBtn.addEventListener('click', () => window.print());
+
+      // Mobile rail drawer
+      function closeRail() {
+        rail.classList.remove('open');
+        railToggle.setAttribute('aria-expanded', 'false');
+      }
+      railToggle.addEventListener('click', () => {
+        const willOpen = !rail.classList.contains('open');
+        rail.classList.toggle('open', willOpen);
+        railToggle.setAttribute('aria-expanded', String(willOpen));
+      });
+      document.addEventListener('click', (e) => {
+        if (rail.classList.contains('open') && !rail.contains(e.target) && e.target !== railToggle) {
+          closeRail();
+        }
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const tag = e.target?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+        if (allPagesMode) return;
+
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          e.preventDefault();
+          goToSlide(currentIndex + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          goToSlide(currentIndex - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          goToSlide(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          goToSlide(slides.length - 1);
+        } else if (e.key >= '1' && e.key <= '9') {
+          goToSlide(Number(e.key) - 1);
+        } else if (e.key === '0' && slides.length >= 10) {
+          goToSlide(9);
+        } else if (e.key === 'Escape') {
+          closeRail();
+        }
+      });
+
+      // Interactive filter for custom skills (Slide 4)
+      const skillFilterButtons = Array.from(document.querySelectorAll('[data-skill-filter]'));
+      const skillCards = Array.from(document.querySelectorAll('#customSkillsGrid [data-cat]'));
+      skillFilterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cat = btn.dataset.skillFilter;
+          skillFilterButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          skillCards.forEach((card) => {
+            const match = cat === 'all' || card.dataset.cat === cat;
+            card.style.display = match ? '' : 'none';
+          });
+        });
+      });
+
+      // Interactive filter for CLI commands (Slide 6)
+      const cmdSearch = document.getElementById('cmdSearch');
+      const cmdRows = Array.from(document.querySelectorAll('#cmdTable tbody tr'));
+      if (cmdSearch) {
+        cmdSearch.addEventListener('input', () => {
+          const q = cmdSearch.value.trim().toLowerCase();
+          cmdRows.forEach((row) => {
+            const text = row.textContent.toLowerCase();
+            row.style.display = !q || text.includes(q) ? '' : 'none';
+          });
+        });
+      }
+
+      // Accessible Copy Buttons (Invoker Commands + CommandEvent fallback + file:// clipboard fallback)
+      const timers = new WeakMap();
+      let lastMessage = '';
+
+      function legacyCopy(text) {
+        const previousFocus = document.activeElement;
+        const field = Object.assign(document.createElement('textarea'), { value: text });
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+        document.body.append(field);
+        field.select();
+        try {
+          return document.execCommand('copy');
+        } finally {
+          field.remove();
+          previousFocus?.focus?.({ preventScroll: true });
+        }
+      }
+
+      function reportCopy(button, ok) {
+        const tip = button.nextElementSibling;
+        clearTimeout(timers.get(button));
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        let message = ok ? 'Skopiowano' : 'Błąd kopiowania';
+        if (message === lastMessage) message += '\u00A0';
+        lastMessage = message;
+
+        tip.textContent = '';
+        void button.offsetWidth;
+        button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+        requestAnimationFrame(() => (tip.textContent = message));
+        timers.set(button, setTimeout(() => {
+          button.removeAttribute('data-copied');
+          button.removeAttribute('data-failed');
+          tip.textContent = '';
+        }, 2000));
+      }
+
+      async function copyTarget(button, target) {
+        const text = target.innerText.trim();
+        if (!text) return;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else if (!legacyCopy(text)) {
+            throw new Error('Copy failed');
+          }
+          reportCopy(button, true);
+        } catch {
+          if (legacyCopy(text)) {
+            reportCopy(button, true);
+          } else {
+            reportCopy(button, false);
+          }
+        }
+      }
+
+      if ('CommandEvent' in window) {
+        document.addEventListener('command', (event) => {
+          if (event.command === '--copy') {
+            copyTarget(event.source, event.target);
+          }
+        }, true);
+      } else {
+        document.addEventListener('click', (event) => {
+          if (event.defaultPrevented) return;
+          const button = event.target.closest('button[command="--copy"]');
+          if (!button) return;
+          const target = document.getElementById(button.getAttribute('commandfor'));
+          if (target) copyTarget(button, target);
+        });
+      }
+
+      // Initialize first slide or hash slide
+      applySlideVisibility(0);
+      syncFromHash();
+    })();
+  </script>
+</body>
+</html>

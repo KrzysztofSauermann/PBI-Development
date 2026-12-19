@@ -4,6 +4,8 @@
 
 **Docelowy stos:** Windows (PowerShell, lokalne CI/CD `pbi flow`) · lokalne pliki Excel/CSV/SQLite (+ opcjonalnie PostgreSQL i SharePoint `local_sync`/DPAPI) · **`.pbip` (TMDL + PBIR) dla agentów → eksport/publikacja z Power BI Desktop (`.pbix`/Service)** · Polars.
 
+> **Interaktywna prezentacja środowiska (10 slajdów, 100% offline):** otwórz [`docs/pbi-development-guide.html`](docs/pbi-development-guide.html) w przeglądarce (`start docs\pbi-development-guide.html` na Windows lub `open docs/pbi-development-guide.html` na macOS).
+
 ## Struktura projektu (`app/` vs `data/`)
 
 Architektura rozdziela wyraźnie **część aplikacyjną (`app/`)** od **części danych (`data/`)**:
@@ -27,7 +29,7 @@ pbi-development/
 │   ├── 03_curated/                  # Gotowe tabele XLSX/CSV dla Power BI + _manifest.json (gitignored)
 │   ├── mappings/                    # Słowniki mapowania ID (wersjonowane w Git)
 │   └── samples/                     # Małe, syntetyczne pliki przykładowe (wersjonowane w Git)
-├── docs/                            # Architektura (`architecture.md`) i narzędzia VS Code / npm (`vscode-and-npm-toolkit.md`)
+├── docs/                            # Interaktywna prezentacja (`pbi-development-guide.html`), architektura (`architecture.md`) i VS Code/npm (`vscode-and-npm-toolkit.md`)
 ├── .agents/skills/                  # 15 skilli wyłącznie w projekcie (8 autorskich + 7 z skills.sh — dla GitHub Copilot i Antigravity)
 ├── .github/                         # Konfiguracja GitHub Copilot (copilot-instructions.md, instructions/, prompts/, agents/)
 ├── .vscode/                         # Polecane rozszerzenia (w tym Copilot), walidacja YAML, Tasks i `launch.json`
