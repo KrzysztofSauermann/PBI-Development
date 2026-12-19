@@ -2,8 +2,8 @@ name: join-csv-excel
 description: Join sales CSV with product Excel mapping, select chosen columns, and save to XLSX + SQLite.
 
 params:
-  input_file: samples/sales-demo/sales_*.csv
-  right_file: mappings/products_map.xlsx
+  input_file: data/samples/sales-demo/sales_*.csv
+  right_file: data/mappings/products_map.xlsx
   how: left
   output_dir: data/03_curated/join-csv-excel
   output_stem: sales_with_products

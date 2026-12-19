@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 from pbi_cli.connectors.local_file import inspect_excel_metadata, read_single_file
 from pbi_cli.main import create_app
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
 
 

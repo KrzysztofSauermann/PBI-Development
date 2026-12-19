@@ -2,8 +2,8 @@
 .SYNOPSIS
     Jednorazowy setup środowiska `pbi-development` na Windows (PowerShell).
 .EXAMPLE
-    .\scripts\setup.ps1
-    .\scripts\setup.ps1 -Python "py -3.12"
+    .\app\scripts\setup.ps1
+    .\app\scripts\setup.ps1 -Python "py -3.12"
 #>
 param(
     [string]$Python = "",
@@ -11,7 +11,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = Split-Path -Parent $PSScriptRoot
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $RepoRoot
 
 function Resolve-PythonCommand {

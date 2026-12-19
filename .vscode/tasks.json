@@ -157,8 +157,8 @@
     {
       "id": "inputFile",
       "type": "promptString",
-      "description": "Ścieżka do zewnętrznego pliku Excel/CSV (np. samples/external-orders/raw_orders_2026_03.xlsx)",
-      "default": "samples/external-orders/raw_orders_2026_03.xlsx"
+      "description": "Ścieżka do zewnętrznego pliku Excel/CSV (np. data/samples/external-orders/raw_orders_2026_03.xlsx)",
+      "default": "data/samples/external-orders/raw_orders_2026_03.xlsx"
     },
     {
       "id": "recipeName",

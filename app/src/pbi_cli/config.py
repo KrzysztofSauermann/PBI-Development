@@ -65,6 +65,20 @@ class Settings(BaseSettings):
     sharepoint_token_cache: str = ""
 
 
+def resolve_app_subdir(project_root: Path, name: str) -> Path:
+    """Return `app/<name>` when the `app/` layout is used, else `<name>`."""
+    app_dir = project_root / "app"
+    return app_dir / name if app_dir.is_dir() else project_root / name
+
+
+def _candidate_app_subdirs(project_root: Path, name: str) -> list[Path]:
+    dirs: list[Path] = []
+    for candidate in (project_root / "app" / name, project_root / name):
+        if candidate.is_dir() and candidate not in dirs:
+            dirs.append(candidate)
+    return dirs
+
+
 def find_project_root(start: Path | None = None) -> Path:
     """Locate the `pbi-development` root directory."""
     env_root = os.environ.get("PBI_PROJECT_ROOT")
@@ -83,6 +97,8 @@ def find_project_root(start: Path | None = None) -> Path:
                     return candidate
             except OSError:
                 pass
+        if (candidate / "app").is_dir() and (candidate / "data").is_dir():
+            return candidate
         if (candidate / "reports").is_dir() and (
             (candidate / "extensions").is_dir() or (candidate / "shared").is_dir()
         ):
@@ -235,11 +251,11 @@ def load_pipeline(
 
 
 def discover_recipe_paths(project_root: Path) -> list[Path]:
-    """Return sorted standalone transformation recipe YAML paths under `recipes/`."""
-    recipes_dir = project_root / "recipes"
-    if not recipes_dir.is_dir():
-        return []
-    return sorted(p for p in recipes_dir.iterdir() if p.suffix in {".yaml", ".yml"})
+    """Return sorted standalone transformation recipe YAML paths under `app/recipes/`."""
+    found: list[Path] = []
+    for recipes_dir in _candidate_app_subdirs(project_root, "recipes"):
+        found.extend(sorted(p for p in recipes_dir.iterdir() if p.suffix in {".yaml", ".yml"}))
+    return found
 
 
 def resolve_recipe_path(target: str, project_root: Path) -> Path:
@@ -267,14 +283,14 @@ def resolve_recipe_path(target: str, project_root: Path) -> Path:
 
 
 def discover_pipeline_paths(project_root: Path) -> list[Path]:
-    """Return sorted pipeline YAML paths under `shared/pipelines/` and `reports/*/pipelines/`."""
+    """Return sorted pipeline YAML paths under `app/shared/` and `app/reports/`."""
     found: list[Path] = []
-    shared_dir = project_root / "shared" / "pipelines"
-    if shared_dir.is_dir():
-        found.extend(sorted(p for p in shared_dir.iterdir() if p.suffix in {".yaml", ".yml"}))
+    for shared_base in _candidate_app_subdirs(project_root, "shared"):
+        shared_dir = shared_base / "pipelines"
+        if shared_dir.is_dir():
+            found.extend(sorted(p for p in shared_dir.iterdir() if p.suffix in {".yaml", ".yml"}))
 
-    reports_dir = project_root / "reports"
-    if reports_dir.is_dir():
+    for reports_dir in _candidate_app_subdirs(project_root, "reports"):
         for report_dir in sorted(reports_dir.iterdir()):
             pipe_dir = report_dir / "pipelines"
             if pipe_dir.is_dir():

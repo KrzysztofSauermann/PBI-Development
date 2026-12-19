@@ -1,6 +1,6 @@
 {
   "python.testing.pytestEnabled": true,
-  "python.testing.pytestArgs": ["tests"],
+  "python.testing.pytestArgs": ["app/tests"],
   "files.encoding": "utf8",
   "files.eol": "\n",
   "[python]": {
@@ -10,13 +10,13 @@
     }
   },
   "yaml.schemas": {
-    "./schemas/pipeline.schema.json": [
-      "recipes/*.yaml",
-      "recipes/*.yml",
-      "shared/pipelines/*.yaml",
-      "shared/pipelines/*.yml",
-      "reports/*/pipelines/*.yaml",
-      "reports/*/pipelines/*.yml"
+    "./app/schemas/pipeline.schema.json": [
+      "app/recipes/*.yaml",
+      "app/recipes/*.yml",
+      "app/shared/pipelines/*.yaml",
+      "app/shared/pipelines/*.yml",
+      "app/reports/*/pipelines/*.yaml",
+      "app/reports/*/pipelines/*.yml"
     ]
   },
   "yaml.validate": true,

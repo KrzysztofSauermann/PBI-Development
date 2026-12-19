@@ -103,11 +103,13 @@ def _load_file_plugin(path: Path) -> Any:
 
 
 def discover_plugins(project_root: Path, app: typer.Typer | None = None) -> None:
-    """Load drop-in `extensions/*.py` files and `pbi_cli.plugins` entry points."""
+    """Load drop-in `app/extensions/*.py` files and `pbi_cli.plugins` entry points."""
     load_builtins()
 
-    ext_dir = project_root / "extensions"
-    if ext_dir.is_dir():
+    ext_dirs = [
+        d for d in (project_root / "app" / "extensions", project_root / "extensions") if d.is_dir()
+    ]
+    for ext_dir in ext_dirs:
         for file_path in sorted(ext_dir.glob("*.py")):
             if file_path.name.startswith("_"):
                 continue

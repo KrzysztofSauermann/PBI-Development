@@ -14,12 +14,12 @@ from typer.testing import CliRunner
 from pbi_cli.main import create_app
 from pbi_cli.runner import run_pipeline, validate_pipeline_file
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
 
 
 def _ensure_demo_fixtures() -> None:
-    fixtures_dir = REPO_ROOT / "samples" / "sales-demo"
+    fixtures_dir = REPO_ROOT / "data" / "samples" / "sales-demo"
     if (
         (fixtures_dir / "budget_2026.xlsx").is_file()
         and (fixtures_dir / "catalog.sqlite").is_file()
@@ -40,7 +40,9 @@ def test_dim_calendar_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     shared_dir.mkdir(parents=True)
     yaml_path = shared_dir / "dim_calendar.yaml"
     yaml_path.write_text(
-        (REPO_ROOT / "shared" / "pipelines" / "dim_calendar.yaml").read_text(encoding="utf-8"),
+        (REPO_ROOT / "app" / "shared" / "pipelines" / "dim_calendar.yaml").read_text(
+            encoding="utf-8"
+        ),
         encoding="utf-8",
     )
 
@@ -70,7 +72,7 @@ def test_dim_calendar_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 def test_sales_demo_e2e() -> None:
     _ensure_demo_fixtures()
-    pipeline_path = REPO_ROOT / "reports" / "sales-demo" / "pipelines" / "main.yaml"
+    pipeline_path = REPO_ROOT / "app" / "reports" / "sales-demo" / "pipelines" / "main.yaml"
 
     _, errors, _ = validate_pipeline_file(pipeline_path, REPO_ROOT)
     assert errors == []

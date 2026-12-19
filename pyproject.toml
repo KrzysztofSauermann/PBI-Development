@@ -62,16 +62,16 @@ all = [
 pbi = "pbi_cli.main:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pbi_cli"]
+packages = ["app/src/pbi_cli"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["app/tests"]
 addopts = "-q"
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests", "extensions"]
+src = ["app/src", "app/tests", "app/extensions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

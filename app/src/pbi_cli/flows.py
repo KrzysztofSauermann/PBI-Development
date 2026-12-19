@@ -97,11 +97,12 @@ class FlowRunResult(BaseModel):
 
 
 def discover_flow_paths(project_root: Path) -> list[Path]:
-    """Return sorted flow YAML paths under `flows/`."""
-    flows_dir = project_root / "flows"
-    if not flows_dir.is_dir():
-        return []
-    return sorted(p for p in flows_dir.iterdir() if p.suffix in {".yaml", ".yml"})
+    """Return sorted flow YAML paths under `app/flows/`."""
+    found: list[Path] = []
+    for flows_dir in (project_root / "app" / "flows", project_root / "flows"):
+        if flows_dir.is_dir():
+            found.extend(sorted(p for p in flows_dir.iterdir() if p.suffix in {".yaml", ".yml"}))
+    return found
 
 
 def resolve_flow_path(target: str, project_root: Path) -> Path:

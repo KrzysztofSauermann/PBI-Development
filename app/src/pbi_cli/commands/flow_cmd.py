@@ -19,6 +19,7 @@ from rich.table import Table
 from pbi_cli.config import (
     find_project_root,
     parse_param_overrides,
+    resolve_app_subdir,
     resolve_recipe_path,
 )
 from pbi_cli.context import PbiCliError
@@ -111,7 +112,7 @@ def flow_init(
         raise typer.Exit(code=1)
 
     root = find_project_root()
-    flows_dir = root / "flows"
+    flows_dir = resolve_app_subdir(root, "flows")
     flows_dir.mkdir(parents=True, exist_ok=True)
     target = flows_dir / f"{name}.yaml"
     if target.exists() and not force:

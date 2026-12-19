@@ -7,7 +7,7 @@ datasets:
     description: Active product catalog pulled from SQLite via parameterized SQL.
     source:
       type: database
-      connection: "${DB_MAIN_URL:-sqlite:///samples/sales-demo/catalog.sqlite}"
+      connection: "${DB_MAIN_URL:-sqlite:///data/samples/sales-demo/catalog.sqlite}"
       query_file: sql/products.sql
       params:
         is_active: 1
@@ -41,7 +41,7 @@ datasets:
     depends_on: [dim_product]
     source:
       type: local_file
-      path: samples/sales-demo/sales_*.csv
+      path: data/samples/sales-demo/sales_*.csv
       separator: ";"
       encoding: utf-8-sig
       as_strings: true
@@ -114,7 +114,7 @@ datasets:
     description: Monthly budget unpivoted from a messy Excel sheet with merged title and subtotal row.
     source:
       type: local_file
-      path: samples/sales-demo/budget_2026.xlsx
+      path: data/samples/sales-demo/budget_2026.xlsx
       sheet_name: Budget
       skip_rows: 2
       unmerge_cells: true

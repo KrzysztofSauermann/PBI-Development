@@ -19,7 +19,7 @@ from pbi_cli.main import create_app
 from pbi_cli.transforms.joining import join_dataframes
 from pbi_cli.writers.builtin import write_sqlite
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
 
 
@@ -233,7 +233,7 @@ def test_join_csv_excel_recipe_e2e(tmp_path: Path) -> None:
         app,
         [
             "transform",
-            str(REPO_ROOT / "samples" / "sales-demo" / "sales_*.csv"),
+            str(REPO_ROOT / "data" / "samples" / "sales-demo" / "sales_*.csv"),
             "--recipe",
             "join-csv-excel",
             "--output",

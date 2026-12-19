@@ -3,8 +3,8 @@
     Uruchamia lokalny workflow CI/CD (`pbi flow run <nazwa>`) z logiem w `logs/`.
     Przystosowany do Harmonogramu zadań Windows (Task Scheduler) oraz ręcznego uruchamiania.
 .EXAMPLE
-    .\scripts\run-flow.ps1 -Flow daily-bi
-    .\scripts\run-flow.ps1 -Flow local-ci
+    .\app\scripts\run-flow.ps1 -Flow daily-bi
+    .\app\scripts\run-flow.ps1 -Flow local-ci
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 $env:PYTHONUTF8 = "1"
 
-$RepoRoot = Split-Path -Parent $PSScriptRoot
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $PbiExe = Join-Path $RepoRoot ".venv\Scripts\pbi.exe"
 $LogDir = Join-Path $RepoRoot "logs"
 

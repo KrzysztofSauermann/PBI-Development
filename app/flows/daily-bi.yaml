@@ -2,7 +2,7 @@ name: daily-bi
 description: End-to-end local BI automation (validate, build calendar & reports, SQLite bundle, HTML profile).
 
 params:
-  external_input: samples/external-orders/raw_orders_2026_03.xlsx
+  external_input: data/samples/external-orders/raw_orders_2026_03.xlsx
 
 steps:
   - id: validate
@@ -29,7 +29,7 @@ steps:
     name: Join CSV sales with Excel product catalog into XLSX + SQLite
     type: transform
     recipe: join-csv-excel
-    input_file: "samples/sales-demo/sales_*.csv"
+    input_file: "data/samples/sales-demo/sales_*.csv"
 
   - id: export_sqlite_bundle
     name: Export SQLite warehouse into one multi-sheet Excel workbook for Power BI

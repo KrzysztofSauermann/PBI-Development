@@ -8,7 +8,7 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from pbi_cli.config import find_project_root
+from pbi_cli.config import find_project_root, resolve_app_subdir
 
 console = Console()
 
@@ -162,7 +162,7 @@ _README_TEMPLATE = """# {name}
 pbi validate {name}
 pbi run {name}
 # lub przez wrapper (z logiem do logs/):
-.\\scripts\\run-pipeline.ps1 -Pipeline {name}
+.\\app\\scripts\\run-pipeline.ps1 -Pipeline {name}
 ```
 """
 
@@ -196,7 +196,7 @@ transforms:
 
   # 2. Remap ID from Excel mapping workbook (or PostgreSQL via `from_database`)
   # - op: lookup
-  #   from_file: mappings/{name}_map.xlsx
+  #   from_file: data/mappings/{name}_map.xlsx
   #   left_on: [external_id]
   #   right_on: [external_id]
   #   value_column: canonical_id
@@ -277,7 +277,7 @@ def init_report(
     root = find_project_root()
 
     if kind == "recipe":
-        recipes_dir = root / "recipes"
+        recipes_dir = resolve_app_subdir(root, "recipes")
         recipes_dir.mkdir(parents=True, exist_ok=True)
         recipe_file = recipes_dir / f"{name}.yaml"
         if recipe_file.exists() and not force:
@@ -297,7 +297,7 @@ def init_report(
             "Use: local_file, sharepoint, database."
         )
         raise typer.Exit(code=1)
-    report_dir = root / "reports" / name
+    report_dir = resolve_app_subdir(root, "reports") / name
     if report_dir.exists() and not force:
         console.print(
             f"[red]Report folder already exists:[/red] {report_dir} (pass --force to overwrite)."

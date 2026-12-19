@@ -9,7 +9,7 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 
-from pbi_cli.config import find_project_root
+from pbi_cli.config import find_project_root, resolve_app_subdir
 from pbi_cli.io_utils import atomic_write_path, resolve_path
 from pbi_cli.models import PipelineSpec
 from pbi_cli.registry import CONNECTORS, TRANSFORMS, VALIDATORS, WRITERS, discover_plugins
@@ -65,7 +65,7 @@ def export_schema(
     target = (
         resolve_path(output, Path.cwd())
         if output is not None
-        else root / "schemas" / "pipeline.schema.json"
+        else resolve_app_subdir(root, "schemas") / "pipeline.schema.json"
     )
     schema = build_pipeline_json_schema(root)
     with atomic_write_path(target) as tmp:

@@ -8,8 +8,8 @@ import openpyxl
 
 
 def build_external_fixtures(repo_root: Path) -> None:
-    sample_dir = repo_root / "samples" / "external-orders"
-    mappings_dir = repo_root / "mappings"
+    sample_dir = repo_root / "data" / "samples" / "external-orders"
+    mappings_dir = repo_root / "data" / "mappings"
     sample_dir.mkdir(parents=True, exist_ok=True)
     mappings_dir.mkdir(parents=True, exist_ok=True)
 
@@ -120,4 +120,4 @@ def build_external_fixtures(repo_root: Path) -> None:
 
 
 if __name__ == "__main__":
-    build_external_fixtures(Path(__file__).resolve().parents[2])
+    build_external_fixtures(Path(__file__).resolve().parents[3])

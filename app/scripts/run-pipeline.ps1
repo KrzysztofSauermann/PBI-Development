@@ -3,9 +3,9 @@
     Uruchamia pipeline `pbi` na Windows z zapisem logu do `logs/`.
     Przystosowany do Harmonogramu zadań Windows (Task Scheduler) oraz ręcznego uruchamiania.
 .EXAMPLE
-    .\scripts\run-pipeline.ps1 -Pipeline sales-demo
-    .\scripts\run-pipeline.ps1 -All
-    .\scripts\run-pipeline.ps1 -Pipeline shared/dim_calendar -ExtraArgs @("--param", "end_date=2028-12-31")
+    .\app\scripts\run-pipeline.ps1 -Pipeline sales-demo
+    .\app\scripts\run-pipeline.ps1 -All
+    .\app\scripts\run-pipeline.ps1 -Pipeline shared/dim_calendar -ExtraArgs @("--param", "end_date=2028-12-31")
 #>
 param(
     [string]$Pipeline = "",
@@ -16,7 +16,7 @@ param(
 $ErrorActionPreference = "Stop"
 $env:PYTHONUTF8 = "1"
 
-$RepoRoot = Split-Path -Parent $PSScriptRoot
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $PbiExe = Join-Path $RepoRoot ".venv\Scripts\pbi.exe"
 $LogDir = Join-Path $RepoRoot "logs"
 

@@ -25,7 +25,7 @@ from pbi_cli.transforms.id_mapping import (
     surrogate_key,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
 
 
@@ -41,10 +41,10 @@ def _ctx(tmp_path: Path, datasets: dict[str, pl.DataFrame] | None = None) -> Run
 
 
 def _ensure_external_fixtures() -> None:
-    sample_dir = REPO_ROOT / "samples" / "external-orders"
+    sample_dir = REPO_ROOT / "data" / "samples" / "external-orders"
     if (
         (sample_dir / "raw_orders_2026_03.xlsx").is_file()
-        and (REPO_ROOT / "mappings" / "clients_map.xlsx").is_file()
+        and (REPO_ROOT / "data" / "mappings" / "clients_map.xlsx").is_file()
     ):
         return
     sys.path.insert(0, str(sample_dir))
@@ -66,7 +66,7 @@ def test_external_orders_recipe_e2e(tmp_path: Path) -> None:
         app,
         [
             "transform",
-            str(REPO_ROOT / "samples" / "external-orders" / "raw_orders_2026_03.xlsx"),
+            str(REPO_ROOT / "data" / "samples" / "external-orders" / "raw_orders_2026_03.xlsx"),
             "--recipe",
             "external-orders",
             "--output",
