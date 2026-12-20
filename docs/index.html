@@ -991,7 +991,7 @@
       <header class="topbar">
         <div class="topbar-left">
           <button type="button" class="rail-toggle" id="railToggle" aria-label="Otwórz spis slajdów" aria-expanded="false">☰</button>
-          <span class="progress-pill" id="slideCounter">Slajd 1 / 10</span>
+          <span class="progress-pill" id="slideCounter">Slajd 1 / 11</span>
           <span class="topbar-title" id="topbarTitle">Architektura i cel środowiska</span>
         </div>
         <div class="topbar-actions">
@@ -1020,20 +1020,20 @@
 
           <div class="grid-4">
             <div class="stat-card">
-              <div class="stat-num">18</div>
-              <div class="stat-label">komend CLI <code>pbi</code> (w tym lokalny Web UI <code>pbi ui</code>, action log <code>pbi log</code>, ETL, joiny, SQLite, <code>.pbip</code>, flow, DPAPI)</div>
+              <div class="stat-num">19</div>
+              <div class="stat-label">komend CLI <code>pbi</code> (ETL, joiny, SQLite, <code>.pbip</code>, <code>pbi ui</code>, <code>pbi log dump</code>, opcjonalne <code>pbi e2e</code>, flow, DPAPI)</div>
             </div>
             <div class="stat-card teal">
-              <div class="stat-num">15</div>
-              <div class="stat-label">skilli wyłącznie w projekcie (8 autorskich + 7 przeaudytowanych z <code>skills.sh</code>)</div>
+              <div class="stat-num">15 + 6</div>
+              <div class="stat-label">skilli w projekcie + 6 promptów <code>/</code> Copilota (odchudzone: <strong>-68% tokenów/turę</strong>)</div>
             </div>
             <div class="stat-card slate">
               <div class="stat-num">27 + 8</div>
               <div class="stat-label">gotowych transformacji YAML i walidatorów jakości (w tym polski NIP)</div>
             </div>
             <div class="stat-card">
-              <div class="stat-num">50 / 50</div>
-              <div class="stat-label">testów <code>pytest</code> + lokalne CI/CD (<code>pbi flow run local-ci</code>)</div>
+              <div class="stat-num">64 / 64</div>
+              <div class="stat-label">testów <code>pytest</code> + 13-krokowy check Windows (<code>pbi doctor</code>) + <code>local-ci</code></div>
             </div>
           </div>
 
@@ -1103,52 +1103,159 @@
           <div class="grid-2">
             <div class="card">
               <div class="card-title">Dlaczego jedno monorepo zamiast oddzielnych folderów?</div>
-              <p class="card-sub">Każdy raport (np. <code>sales-demo</code>, <code>b2b-people</code>, kolejny raport) ma swój odizolowany katalog w <code>app/reports/&lt;nazwa&gt;/</code> i własny folder danych <code>data/01_raw/&lt;nazwa&gt;/</code>, a jednocześnie dzieli <code>pbi</code> CLI, wspólny kalendarz (<code>dim_calendar</code>), słowniki mapowań, skille i reguły GitHub Copilot.</p>
+              <p class="card-sub">Każdy raport (np. <code>sales-demo</code>, <code>b2b-people</code>, zaadoptowany istniejący raport) ma własny katalog w <code>app/reports/&lt;nazwa&gt;/</code> (<code>pbip/</code>, <code>PRD.md</code>, <code>CHANGELOG.md</code>, <code>pipelines/</code>) i folder danych <code>data/01_raw/&lt;nazwa&gt;/</code>, a dzieli <code>pbi</code> CLI, lokalny Web UI, wspólny kalendarz, skille i reguły Copilota.</p>
             </div>
             <div class="card">
-              <div class="card-title">Działa 100% lokalnie (offline-first)</div>
-              <p class="card-sub">Domyślny tryb uruchamiania (<code>pbi run --all --skip-missing</code>) nie wymaga połączenia z zewnętrzną bazą ani SharePointem. Gdy potrzebujesz bazę danych — łączysz ją bezpośrednio z Power BI lub opcjonalnie przez <code>.env</code>.</p>
+              <div class="card-title">100% lokalnie (offline-first) + lokalny panel <code>pbi ui</code></div>
+              <p class="card-sub">Domyślny tryb (<code>pbi run --all --skip-missing</code>) nie wymaga bazy ani SharePointa. Masz do dyspozycji lokalny panel przeglądarkowy <code>pbi ui</code> (<code>127.0.0.1:8765</code>, 6 zakładek) oraz zanonimizowany zrzut diagnostyczny <code>pbi log dump</code>.</p>
             </div>
           </div>
         </section>
 
-        <!-- ================= SLAJD 2 ================= -->
+        <!-- ================= SLAJD 2 (SCHEMAT PRACY) ================= -->
+        <section class="slide" id="slajd-2-workflow" data-title="Schemat pracy: cykl życia raportu i sesji AI" data-short="Schemat pracy" hidden="until-found">
+          <div class="slide-head">
+            <div class="slide-meta">
+              <span class="kicker">Slajd 02 · Schemat pracy (End-to-End)</span>
+              <span class="slide-tag">Nowy raport · Adopcja · Ciągłość sesji AI</span>
+            </div>
+            <h2>Pełny schemat pracy: od wymagań lub istniejącego raportu po publikację</h2>
+            <p class="lead">Jeden powtarzalny obieg dla raportów budowanych od zera oraz już działających raportów przejmowanych do zmian — z pamięcią między sesjami (<code>PRD.md</code> + <code>CHANGELOG.md</code>), automatycznym wykrywaniem regresji i opcjonalnym E2E.</p>
+          </div>
+
+          <div class="diagram-box" role="img" aria-label="Schemat pracy end-to-end: start nowego lub istniejącego raportu z opcjonalnym PRD.md, przygotowanie danych w pbi CLI lub pbi ui, iteracyjna praca agenta na .pbip z beztokenowym hookiem pbip-guard i zapisem historii w CHANGELOG.md, bramka jakości pbi pbip diff i local-ci, opcjonalne testy E2E lub ręczna checklista w Power BI Desktop oraz kontynuacja kolejnej sesji przez /continue-report">
+            <svg viewBox="0 0 980 320" width="980" height="320" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#f2c811"/>
+                </marker>
+                <marker id="arr2t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#5fd1c7"/>
+                </marker>
+              </defs>
+
+              <!-- Step 1A: New report -->
+              <rect x="12" y="16" width="210" height="92" rx="10" fill="#222a36" stroke="#f2c811" stroke-width="1.6"/>
+              <text x="26" y="38" fill="#f2c811" font-family="Consolas,monospace" font-size="11" font-weight="700">1A. NOWY RAPORT</text>
+              <text x="26" y="58" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="13" font-weight="700">pbi init &lt;nazwa&gt; / /new-report</text>
+              <text x="26" y="76" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Opcjonalny brief (--prd / tekst)</text>
+              <text x="26" y="94" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Tworzy pbip/, PRD.md, CHANGELOG</text>
+
+              <!-- Step 1B: Adopt existing -->
+              <rect x="12" y="124" width="210" height="102" rx="10" fill="#222a36" stroke="#5fd1c7" stroke-width="1.6"/>
+              <text x="26" y="146" fill="#5fd1c7" font-family="Consolas,monospace" font-size="11" font-weight="700">1B. ISTNIEJĄCY RAPORT</text>
+              <text x="26" y="166" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="13" font-weight="700">pbi init --from / /adopt-report</text>
+              <text x="26" y="184" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Import .pbip lub .pbix (backup)</text>
+              <text x="26" y="201" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Zachowuje lineageTag i styl</text>
+              <text x="26" y="218" fill="#f2c811" font-family="Segoe UI,sans-serif" font-size="11.5">• Git commit bazowy PRZED edycją!</text>
+
+              <line x1="222" y1="62" x2="262" y2="112" stroke="#f2c811" stroke-width="1.8" marker-end="url(#arr2)"/>
+              <line x1="222" y1="172" x2="262" y2="132" stroke="#5fd1c7" stroke-width="1.8" marker-end="url(#arr2t)"/>
+
+              <!-- Step 2: Data Prep -->
+              <rect x="266" y="34" width="206" height="176" rx="10" fill="#222a36" stroke="#3f4d62" stroke-width="1.6"/>
+              <text x="280" y="58" fill="#5fd1c7" font-family="Consolas,monospace" font-size="11" font-weight="700">2. DANE (CLI LUB pbi ui)</text>
+              <text x="280" y="80" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="13.5" font-weight="700">Wejście → Curated</text>
+              <text x="280" y="102" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Wrzuć pliki do data/01_raw/&lt;r&gt;/</text>
+              <text x="280" y="120" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• pbi inspect --json (kompaktowe)</text>
+              <text x="280" y="138" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• pbi run / transform / join / db</text>
+              <text x="280" y="156" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Wynik w data/03_curated/&lt;r&gt;/</text>
+              <text x="280" y="174" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• pbi pbip add-table → TMDL</text>
+              <text x="280" y="196" fill="#93a1b5" font-family="Consolas,monospace" font-size="10.5">Każda akcja → actions.jsonl</text>
+
+              <line x1="472" y1="122" x2="508" y2="122" stroke="#f2c811" stroke-width="2" marker-end="url(#arr2)"/>
+
+              <!-- Step 3: Agent Iteration -->
+              <rect x="512" y="34" width="218" height="176" rx="10" fill="#222a36" stroke="#f2c811" stroke-width="1.8"/>
+              <text x="526" y="58" fill="#f2c811" font-family="Consolas,monospace" font-size="11" font-weight="700">3. PRACA AGENTA (COPILOT)</text>
+              <text x="526" y="80" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="13.5" font-weight="700">Model TMDL &amp; Strony PBIR</text>
+              <text x="526" y="102" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Czyta PRD.md + CHANGELOG.md</text>
+              <text x="526" y="120" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Pyta o styl UI/UX i nazwy miar</text>
+              <text x="526" y="138" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Zero duplikatów DAX, celowo</text>
+              <text x="526" y="156" fill="#5fd1c7" font-family="Segoe UI,sans-serif" font-size="11.5">• Hook pbip-guard (0 tok gdy OK!)</text>
+              <text x="526" y="174" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Aktualizuje PRD.md w locie</text>
+              <text x="526" y="196" fill="#b7c3d4" font-family="Segoe UI,sans-serif" font-size="11.5">• Dopisuje sesję do CHANGELOG.md</text>
+
+              <line x1="730" y1="122" x2="766" y2="122" stroke="#f2c811" stroke-width="2" marker-end="url(#arr2)"/>
+
+              <!-- Step 4: Verify & Deliver -->
+              <rect x="770" y="34" width="198" height="176" rx="10" fill="#1b3a3a" stroke="#5fd1c7" stroke-width="1.6"/>
+              <text x="784" y="58" fill="#5fd1c7" font-family="Consolas,monospace" font-size="11" font-weight="700">4. WERYFIKACJA &amp; PUBLISH</text>
+              <text x="784" y="80" fill="#ffffff" font-family="Segoe UI,sans-serif" font-size="13.5" font-weight="700">Bramka + PBI Desktop</text>
+              <text x="784" y="102" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="11.5">• pbi pbip diff &lt;r&gt; (regresje)</text>
+              <text x="784" y="120" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="11.5">• pbi flow run local-ci</text>
+              <text x="784" y="138" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="11.5">• Opcja: pbi e2e dax / ui</text>
+              <text x="784" y="156" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="11.5">• LUB ręcznie: e2e checklist</text>
+              <text x="784" y="174" fill="#d5efed" font-family="Segoe UI,sans-serif" font-size="11.5">• PBI Desktop → Refresh/Publish</text>
+              <text x="784" y="196" fill="#f2c811" font-family="Segoe UI,sans-serif" font-size="11.5">• /local-checkpoint (commit)</text>
+
+              <!-- Bottom continuation loop -->
+              <path d="M 869 210 L 869 266 L 621 266 L 621 214" fill="none" stroke="#5fd1c7" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr2t)"/>
+              <rect x="470" y="246" width="380" height="44" rx="8" fill="#1e2530" stroke="#5fd1c7" stroke-width="1.2"/>
+              <text x="486" y="264" fill="#5fd1c7" font-family="Consolas,monospace" font-size="11" font-weight="700">KOLEJNA SESJA / ZMIANA WYMAGAŃ W TRAKCIE:</text>
+              <text x="486" y="281" fill="#e5edf7" font-family="Segoe UI,sans-serif" font-size="11.5">/continue-report &lt;nazwa&gt; — czyta PRD.md + CHANGELOG.md, zero powtórnych pytań</text>
+
+              <!-- Diagnostics box on bottom-left -->
+              <rect x="12" y="246" width="430" height="44" rx="8" fill="#251d1f" stroke="#d9534f" stroke-width="1.2"/>
+              <text x="26" y="264" fill="#f6a094" font-family="Consolas,monospace" font-size="11" font-weight="700">GDY COŚ NIE DZIAŁA NA FIRMOWYM WINDOWSIE:</text>
+              <text x="26" y="281" fill="#e5edf7" font-family="Segoe UI,sans-serif" font-size="11.5">pbi doctor (13 kroków) lub pbi log dump --stdout | Set-Clipboard (0 sekretów)</text>
+            </svg>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-title">Żywe, opcjonalne <code>PRD.md</code> i <code>CHANGELOG.md</code> <span class="badge badge-amber">Bez biurokracji</span></div>
+              <p class="card-sub"><code>PRD.md</code> <strong>nigdy nie blokuje startu</strong> — można wrzucić brief/plik (<code>--prd</code> lub w <code>pbi ui</code>), opisać cel w prompcie albo zacząć od razu. Gdy wymagania zmienią się w trakcie developmentu, agent aktualizuje <code>PRD.md</code> w locie i dopisuje 3–5 punktów do <code>CHANGELOG.md</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-title">Ochrona istniejących raportów <span class="badge badge-teal">0 zepsutych wizuali</span></div>
+              <p class="card-sub">Po <code>pbi init &lt;r&gt; --from &lt;.pbip|.pbix&gt;</code> robisz czysty commit bazowy. Od tego momentu hook <code>pbip-guard.json</code> oraz <code>pbi pbip diff</code> natychmiast wykryją zmieniony <code>lineageTag</code>, zerwane wiązanie <code>visual.json</code> ↔ TMDL lub duplikat miary DAX.</p>
+            </div>
+            <div class="card">
+              <div class="card-title">Lokalny Web UI + Opcjonalne E2E <span class="badge badge-slate">Elastyczne</span></div>
+              <p class="card-sub">Możesz wrzucać pliki, robić transformacje/joiny, inicjować raporty z briefem i klikać <strong>🩺 Zrzut diagnostyczny</strong> w <code>pbi ui</code>. Testy <code>pbi e2e</code> (<code>dax</code> / <code>ui</code>) są w 100% opcjonalne — gdy coś jest zablokowane, zawsze działa ręczna checklista wizualna.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SLAJD 3 ================= -->
         <section class="slide" id="slajd-2" data-title="Co jest skonfigurowane w projekcie" data-short="Konfiguracja projektu" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 02 · Architektura &amp; Tooling</span>
+              <span class="kicker">Slajd 03 · Architektura &amp; Tooling</span>
               <span class="slide-tag">app/ vs data/ · .github/ · .vscode/</span>
             </div>
             <h2>Co dokładnie jest skonfigurowane w tym repozytorium</h2>
-            <p class="lead">Projekt rozdziela ściśle <strong>warstwę aplikacyjną (<code>app/</code>)</strong> od <strong>warstwy danych (<code>data/</code>)</strong> i dostarcza pełną konfigurację VS Code, GitHub Copilot oraz lokalnych bramek jakości Git.</p>
+            <p class="lead">Projekt rozdziela ściśle <strong>warstwę aplikacyjną (<code>app/</code>)</strong> od <strong>warstwy danych (<code>data/</code>)</strong> i dostarcza pełną konfigurację VS Code, GitHub Copilot, lokalnego Web UI oraz lokalnych bramek jakości Git.</p>
           </div>
 
           <div class="grid-2">
             <div class="card">
               <div class="card-title"><code>app/</code> — Warstwa aplikacyjna <span class="badge badge-teal">Śledzona w Git</span></div>
               <ul>
-                <li><code>app/src/pbi_cli/</code> — rdzeń narzędzia CLI <code>pbi</code> (Polars, Typer, Pydantic v2, Rich, openpyxl, xlsxwriter).</li>
+                <li><code>app/src/pbi_cli/</code> — rdzeń CLI <code>pbi</code>, lokalny Web UI (<code>ui/</code>), audyt <code>.pbip</code>, 13-krokowy <code>readiness.py</code>, zrzut <code>diagnostics.py</code>, opcjonalne <code>e2e.py</code>, <code>report_docs.py</code>.</li>
                 <li><code>app/extensions/</code> — wtyczki ładowane automatycznie (np. <code>pl_helpers.py</code>: <code>normalize_nip</code>, <code>valid_nip</code>).</li>
                 <li><code>app/recipes/</code> — przepisy przeróbki zewnętrznych plików (<code>external-orders.yaml</code>, <code>join-csv-excel.yaml</code>).</li>
-                <li><code>app/reports/&lt;nazwa&gt;/</code> — moduł raportu: <code>pbip/</code> (TMDL + PBIR), <code>pbix/</code> (eksport), <code>pipelines/</code>, <code>README.md</code>.</li>
+                <li><code>app/reports/&lt;nazwa&gt;/</code> — moduł raportu: <code>pbip/</code> (TMDL + PBIR), <code>pbix/</code> (eksport), <code>pipelines/</code>, <code>PRD.md</code>, <code>CHANGELOG.md</code>, <code>docs/</code> (briefy), opcjonalne <code>tests/</code> (E2E).</li>
                 <li><code>app/shared/pipelines/</code> — wspólne wymiary (<code>dim_calendar.yaml</code> z polskimi świętami).</li>
                 <li><code>app/flows/</code> — lokalne CI/CD: <code>local-ci.yaml</code> oraz <code>daily-bi.yaml</code> (7-etapowy przebieg demo).</li>
                 <li><code>app/scripts/</code> — wrappery Windows PowerShell (<code>setup.ps1</code>, <code>run-pipeline.ps1</code>, <code>run-flow.ps1</code>, UTF-8 BOM).</li>
-                <li><code>app/schemas/</code> + <code>app/tests/</code> — schemat JSON dla podpowiedzi YAML i 34 testy <code>pytest</code>.</li>
+                <li><code>app/schemas/</code> + <code>app/tests/</code> — schemat JSON dla podpowiedzi YAML i <strong>64 testy <code>pytest</code></strong>.</li>
               </ul>
             </div>
 
             <div class="card">
-              <div class="card-title"><code>data/</code> — Warstwa danych <span class="badge badge-amber">Rozdzielona od kodu</span></div>
+              <div class="card-title"><code>data/</code> i <code>logs/</code> — Dane i telemetria <span class="badge badge-amber">Rozdzielona od kodu</span></div>
               <ul>
                 <li><code>data/01_raw/</code> — niemodyfikowalne pliki wrzucane przez użytkownika (<strong>gitignored</strong>).</li>
                 <li><code>data/02_staging/</code> — <code>warehouse.sqlite</code>, pliki kwarantanny niezmapowanych kluczy, raporty profilowania HTML (<strong>gitignored</strong>).</li>
                 <li><code>data/03_curated/</code> — gotowe tabele <code>.xlsx</code> (Excel Tables) i <code>.csv</code> (<code>;</code>, UTF-8 BOM) + <code>_manifest.json</code> (<strong>gitignored</strong>).</li>
                 <li><code>data/mappings/</code> — wersjonowane słowniki mapowania ID (<code>clients_map.xlsx</code>, <code>products_map.xlsx</code>).</li>
                 <li><code>data/samples/</code> — małe syntetyczne pliki do testów i demonstracji (wersjonowane).</li>
+                <li><code>logs/actions/</code> + <code>logs/diagnostics/</code> — lokalny action log (<code>actions.jsonl</code>), stałe statystyki (<code>tool_stats.json</code>) i zrzuty diagnostyczne (<strong>gitignored, 0 sekretów</strong>).</li>
               </ul>
               <div class="callout gold" style="margin-block-end:0">
-                <strong>Zasada rozdziału:</strong> Nigdy nie wrzucaj plików danych do <code>app/</code> ani skryptów/YAML do <code>data/</code>.
+                <strong>Zasada rozdziału:</strong> Nigdy nie wrzucaj plików danych do <code>app/</code> (do <code>docs/</code> trafiają tylko briefy/makiety bez poufnych danych) ani skryptów/YAML do <code>data/</code>.
               </div>
             </div>
           </div>
@@ -1156,129 +1263,137 @@
           <h3>Konfiguracja GitHub Copilot, VS Code i Git</h3>
           <div class="grid-3">
             <div class="card-white">
-              <div class="card-title">GitHub Copilot (<code>.github/</code>) <span class="badge badge-dark">Windows</span></div>
+              <div class="card-title">GitHub Copilot (<code>.github/</code>) <span class="badge badge-dark">-68% tokenów</span></div>
               <ul>
-                <li><code>.github/copilot-instructions.md</code> — główne instrukcje projektu (zawsze aktywne).</li>
+                <li><code>AGENTS.md</code> — zwięzłe, <strong>jedyne źródło prawdy</strong> + cienka delta w <code>.github/copilot-instructions.md</code> (koniec z podwójnym ładowaniem!).</li>
                 <li><code>.github/instructions/*.instructions.md</code> — 3 reguły włączane automatycznie dla <code>pbip/**</code>, <code>*.yaml</code> i <code>app/**/*.py</code>.</li>
-                <li><code>.github/prompts/*.prompt.md</code> — 4 komendy <code>/</code> w czacie Copilota.</li>
+                <li><code>.github/prompts/*.prompt.md</code> — <strong>6 komend <code>/</code></strong> w czacie Copilota (w tym <code>/adopt-report</code> i <code>/continue-report</code>).</li>
                 <li><code>.github/agents/powerbi-dev.agent.md</code> — profil agenta <strong>Power BI Developer</strong>.</li>
-                <li><code>.github/hooks/pbip-guard.json</code> — beztokenowe hooki <code>PostToolUse</code> i <code>Stop</code> śledzące zmiany agenta w <code>.pbip</code> i wykrywające regresje (<code>lineageTag</code>, zerwane wiązania, duplikaty DAX).</li>
-                <li><code>.agents/skills/</code> — 15 skilli w projekcie (zero symlinków, zero instalacji globalnych) + <code>skills-lock.json</code>.</li>
+                <li><code>.github/hooks/pbip-guard.json</code> — beztokenowe hooki <code>PostToolUse</code> i <code>Stop</code> (<strong>0 tokenów gdy OK</strong>; logują edycje i łapią regresje <code>.pbip</code>).</li>
+                <li><code>.agents/skills/</code> — 15 skilli z odchudzonymi, rozłącznymi opisami + <code>skills-lock.json</code>.</li>
               </ul>
             </div>
 
             <div class="card-white">
               <div class="card-title">VS Code (<code>.vscode/</code>) <span class="badge badge-slate">14 wtyczek</span></div>
               <ul>
-                <li><code>extensions.json</code> — Copilot, Copilot Chat, Python, Debugpy, Ruff, YAML, SQLite Viewer, SQLTools (+PG/SQLite), Excel Viewer, Rainbow CSV, TMDL, Mermaid.</li>
-                <li><code>settings.json</code> — <code>chat.useAgentSkills: true</code>, <code>chat.useAgentsMdFile: true</code>, podpięty schemat YAML, <code>pytest</code> w <code>app/tests</code>, Ruff.</li>
-                <li><code>launch.json</code> — 13 trybów debuggera (<code>F5</code> domyślnie odpala <code>pbi run --all --skip-missing</code>).</li>
-                <li><code>tasks.json</code> — 15 zadań pod <code>Ctrl+Shift+B</code> / <em>Tasks: Run Task</em>.</li>
+                <li><code>extensions.json</code> — Python, Debugpy, Ruff, YAML, SQLite Viewer, SQLTools (+PG/SQLite), Excel Viewer, Rainbow CSV, TMDL, Mermaid (+ wbudowany Copilot pomijany w diagnostyce).</li>
+                <li><code>settings.json</code> — <code>chat.useAgentSkills</code>, <code>chat.useAgentsMdFile</code>, schemat YAML, <code>pytest</code>, Ruff oraz <strong><code>search.exclude</code></strong> (chroni przed indeksowaniem <code>docs/index.html</code>, <code>data/</code>, <code>logs/</code> i <code>.venv/</code>).</li>
+                <li><code>launch.json</code> — <strong>14 trybów</strong> debuggera (<code>F5</code> domyślnie odpala <code>pbi run --all --skip-missing</code>, jest też <code>pbi ui</code>).</li>
+                <li><code>tasks.json</code> — <strong>20 zadań</strong> (w tym <code>pbi ui</code>, <code>log dump</code>, <code>e2e probe</code>, <code>local-ci</code>).</li>
               </ul>
             </div>
 
             <div class="card-white">
               <div class="card-title">Git &amp; Bezpieczeństwo <span class="badge badge-crimson">Ochrona</span></div>
               <ul>
-                <li><code>.githooks/pre-commit</code> — blokuje przypadkowy commit <code>.env</code>, <code>*.dpapi</code>, <code>*token_cache*</code> i <code>data/01_raw..03_curated</code> oraz odpala <code>pbi validate --all</code> i <code>ruff</code>.</li>
+                <li><code>.githooks/pre-commit</code> — blokuje commit <code>.env</code>, <code>*.dpapi</code>, <code>*token_cache*</code> i <code>data/01_raw..03_curated</code> oraz odpala <code>pbi validate --all</code>, <code>ruff</code> i <code>pbi pbip diff --strict</code> przy zmianach w <code>pbip/</code>.</li>
                 <li><code>.gitattributes</code> — oznacza <code>*.pbix</code>, <code>*.xlsx</code>, <code>*.sqlite</code> jako binarne i wymusza <code>CRLF</code> dla <code>*.ps1</code>.</li>
                 <li><code>.gitignore</code> — wyklucza sekrety, <code>.venv/</code>, <code>logs/</code>, <code>**/.pbi/cache.abf</code> i <code>~$*.xlsx</code>.</li>
-                <li><code>pyproject.toml</code> — Ruff pomija <code>.agents</code> i <code>.github</code>.</li>
+                <li><code>pyproject.toml</code> — lekkie rdzeniowe zależności; E2E (<code>.[e2e-playwright]</code>, <code>.[e2e-win]</code>, <code>.[e2e-visual]</code>) w 100% opcjonalne.</li>
               </ul>
             </div>
           </div>
         </section>
 
-        <!-- ================= SLAJD 3 ================= -->
-        <section class="slide" id="slajd-3" data-title="Zasady dla agentów AI" data-short="Zasady dla agentów" hidden="until-found">
+        <!-- ================= SLAJD 4 ================= -->
+        <section class="slide" id="slajd-3" data-title="Zasady dla agentów AI i oszczędność tokenów" data-short="Zasady &amp; Tokeny" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 03 · Reguły i dyscyplina agentów</span>
-              <span class="slide-tag">AGENTS.md · copilot-instructions.md</span>
+              <span class="kicker">Slajd 04 · Reguły, ciągłość sesji i oszczędność tokenów</span>
+              <span class="slide-tag">AGENTS.md · Focus · -68% tokenów</span>
             </div>
-            <h2>Krytyczne zasady raportowe i reguły inżynierskie dla agentów</h2>
-            <p class="lead">Zasady są zapisane spójnie w <code>.github/copilot-instructions.md</code>, <code>AGENTS.md</code>, <code>pbip-tmdl-pbir.instructions.md</code>, profilu <code>Power BI Developer</code>, promptach <code>/new-report</code> i <code>/review-pbip</code> oraz skillu <code>power-bi-development</code>.</p>
+            <h2>Krytyczne zasady dla agentów AI i optymalizacja zużycia tokenów</h2>
+            <p class="lead">Jedno zwięzłe źródło prawdy w <code>AGENTS.md</code> (+ cienka delta <code>.github/copilot-instructions.md</code>) zapewnia wysoką dyscyplinę raportową bez duplikatów i gadulstwa.</p>
           </div>
 
-          <h3>4 krytyczne zasady budowania raportów Power BI (MUST FOLLOW)</h3>
-          <div class="grid-2">
+          <h3>5 krytycznych zasad raportowych + reguła skupienia na celu (MUST FOLLOW)</h3>
+          <div class="grid-3">
             <div class="rule-card">
-              <div class="rule-num">Krytyczna zasada 01 · UI &amp; UX</div>
+              <div class="rule-num">Zasada 00 · Focus &amp; Zwięzłość</div>
+              <div class="card-title">Idź prosto do celu, bez gadulstwa</div>
+              <p class="card-sub">Agent realizuje <strong>wyłącznie to, o co prosił użytkownik</strong> — bez zbędnych ulepszeń, spekulatywnych refaktoryzacji i lania wody. Odpowiada zwięźle i konkretnie po polsku.</p>
+            </div>
+
+            <div class="rule-card">
+              <div class="rule-num">Zasada 01 · UI &amp; UX</div>
               <div class="card-title">Zawsze pytaj o styl wizualny raportu</div>
-              <p class="card-sub">UI i UX są w firmie bardzo ważne — agent <strong>nie zgaduje estetyki</strong>. Przed tworzeniem nowego raportu lub dużą zmianą wyglądu pyta o paletę/motyw firmowy, odbiorców, gęstość układu, pozycję KPI/filtrów i język etykiet — lub proponuje przejęcie stylu z innego raportu w <code>app/reports/</code>.</p>
+              <p class="card-sub">UI i UX są w firmie bardzo ważne — agent <strong>nie zgaduje estetyki</strong>. Przed nowym raportem lub dużą zmianą wyglądu pyta o styl (paleta, układ, odbiorcy, język) lub proponuje styl z innego raportu w <code>app/reports/</code>.</p>
             </div>
 
             <div class="rule-card">
-              <div class="rule-num">Krytyczna zasada 02 · Higiena DAX</div>
-              <div class="card-title">Zero duplikatów miarek i ograniczanie ich liczby</div>
-              <p class="card-sub">Przed dopisaniem miarki agent <strong>zawsze sprawdza istniejące miarki</strong> (<code>pbi pbip inspect</code> / <code>*.tmdl</code>). Nie pisze nowej, jeśli istniejąca liczy to samo. Minimalizuje łączną liczbę miarek — reużywa miarek bazowych, <code>VAR</code>, Field Parameters lub Calculation Groups.</p>
+              <div class="rule-num">Zasada 02 · Higiena DAX</div>
+              <div class="card-title">Zero duplikatów miarek i minimalna liczba</div>
+              <p class="card-sub">Najpierw sprawdza istniejące miarki (<code>pbi pbip inspect --json</code>). Nie pisze nowej, jeśli istniejąca liczy to samo. Reużywa miarek bazowych, <code>VAR</code>, Field Parameters i Calculation Groups.</p>
             </div>
 
             <div class="rule-card">
-              <div class="rule-num">Krytyczna zasada 03 · Nazewnictwo</div>
-              <div class="card-title">Zgodność ze standardem raportu lub pytanie z przykładami</div>
-              <p class="card-sub"><strong>Istniejący raport:</strong> ścisłe dopasowanie do obecnych nazw, prefiksów, folderów wyświetlania i formatów.<br><strong>Nowy raport:</strong> agent skanuje pozostałe raporty w <code>app/reports/</code> i pyta użytkownika, proponując konkretne style z repo — np. <em>„Czy przyjąć styl pisania miarek z raportu b2b?”</em>.</p>
+              <div class="rule-num">Zasada 03 · Nazewnictwo</div>
+              <div class="card-title">Standard raportu lub pytanie z przykładami</div>
+              <p class="card-sub"><strong>Istniejący raport:</strong> ścisłe dopasowanie do obecnych nazw, prefiksów i folderów.<br><strong>Nowy raport:</strong> skanuje pozostałe raporty i pyta z przykładami, np. <em>„Czy przyjąć styl pisania miarek z raportu b2b?”</em>.</p>
             </div>
 
             <div class="rule-card">
-              <div class="rule-num">Krytyczna zasada 04 · Uczenie się</div>
+              <div class="rule-num">Zasada 04 · Uczenie się</div>
               <div class="card-title">Zapis wniosków jako skill po dużej zmianie</div>
-              <p class="card-sub">Po zakończeniu pracy nad raportem lub po <strong>większym kamieniu milowym</strong> agent pyta, czy zapisać wyciągnięte wnioski jako nowy skill (lub aktualizację istniejącego w <code>.agents/skills/</code>). <strong>Nie pyta po każdej drobnej poprawce</strong>.</p>
+              <p class="card-sub">Po zakończeniu raportu lub <strong>dużej zmianie</strong> agent pyta, czy zapisać wnioski jako skill w <code>.agents/skills/</code>. <strong>Nie pyta po drobnych poprawkach</strong>.</p>
+            </div>
+
+            <div class="rule-card">
+              <div class="rule-num">Zasada 05 · Ciągłość sesji</div>
+              <div class="card-title">Żywe, opcjonalne <code>PRD.md</code> i <code>CHANGELOG.md</code></div>
+              <p class="card-sub"><strong>Nigdy nie blokuje startu</strong> wymaganiem pełnego PRD z góry. Czyta istniejące <code>PRD.md</code>/<code>CHANGELOG.md</code> (nie zadaje tych samych pytań), aktualizuje <code>PRD.md</code> gdy wymagania zmienią się w trakcie, i dopisuje 3–5 punktów historii sesji.</p>
             </div>
           </div>
 
-          <h3>Obowiązkowe reguły operacyjne i bezpieczeństwa</h3>
+          <h3>Wbudowana optymalizacja zużycia tokenów AI (-68% narzutu na turę)</h3>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Obszar</th>
-                  <th>Co obowiązuje każdego agenta</th>
+                  <th>Mechanizm</th>
+                  <th>Jak oszczędza tokeny bez utraty jakości</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td><strong>Lokalny Git (checkpointy)</strong></td>
-                  <td>Częste, małe, czyste commity lokalne po każdym zweryfikowanym etapie (przed commit: <code>pbi flow run local-ci</code> + <code>git status</code>). <strong>Zakaz <code>git push</code></strong> bez wyraźnej prośby użytkownika.</td>
+                  <td><strong>Jedno źródło prawdy (<code>AGENTS.md</code>)</strong></td>
+                  <td>Usunięto podwójne ładowanie instrukcji między <code>AGENTS.md</code> i <code>copilot-instructions.md</code> oraz 4× powtarzanie reguł raportowych — stały narzut spadł z ~8 191 do <strong>~2 620 tok / turę (-68%)</strong>.</td>
                 </tr>
                 <tr>
-                  <td><strong>Dowody przed „gotowe”</strong></td>
-                  <td>Agent nie deklaruje sukcesu bez świeżego wyjścia z <code>pbi flow run local-ci</code>, <code>pbi pbip validate</code> lub <code>pbi run --dry-run</code> (egzekwowane dodatkowo przez skill <code>verification-before-completion</code>).</td>
+                  <td><strong>Rozłączne frontmattery 15 skilli</strong></td>
+                  <td>Skrócone opisy (<strong>-49% tok</strong>) + jasne rozgraniczenie 5 skilli Power BI oraz <code>xlsx</code> — agent ładuje 1 właściwy skill zamiast 3–4 naraz.</td>
                 </tr>
                 <tr>
-                  <td><strong>Odtwarzalność danych</strong></td>
-                  <td>Zakaz ręcznego edytowania plików w <code>data/03_curated/</code>. Wszystkie tabele muszą powstawać z YAML (<code>pbi run</code> / <code>pbi transform</code> / <code>pbi db export</code>).</td>
+                  <td><strong>Auto-kompaktowy JSON w CLI</strong></td>
+                  <td>Gdy CLI wykryje aktora <code>agent</code> (lub <code>--compact</code>), każdy <code>--json</code> (w tym <code>pbi inspect --json</code> i <code>pbi pbip inspect --json</code>) automatycznie minifikuje się w jedną linię (<strong>-29% do -65% tok</strong> vs ramki Rich).</td>
                 </tr>
                 <tr>
-                  <td><strong>TMDL &amp; PBIR</strong></td>
-                  <td>W plikach <code>.tmdl</code> wyłącznie wcięcia <strong>TAB (<code>\t</code>)</strong> (nigdy spacje), stabilne <code>lineageTag</code>, przenośny parametr <code>pDataRoot</code>, zawsze <code>pbi pbip validate</code> po edycji.</td>
+                  <td><strong>Beztokenowe hooki <code>.pbip</code></strong></td>
+                  <td><code>.github/hooks/pbip-guard.json</code> (<code>PostToolUse</code> + <code>Stop</code>) zwraca pusty stdout (<strong>0 tokenów</strong>) gdy walidacja jest czysta; ostrzega Copilota wyłącznie przy realnej regresji.</td>
                 </tr>
                 <tr>
-                  <td><strong>Polskie dane i kodowanie</strong></td>
-                  <td>Domyślny separator CSV <code>;</code>, <code>utf-8-sig</code>, obsługa przecinka dziesiętnego, spacji niełamiących <code>\xa0</code>, walut <code>PLN/zł</code>, dat <code>DD.MM.YYYY</code> oraz czytanie NIP/PESEL/SKU/kodów pocztowych jako tekst.</td>
+                  <td><strong><code>search.exclude</code> w VS Code</strong></td>
+                  <td>Wyklucza <code>docs/index.html</code> (~30k tok), <code>pipeline.schema.json</code>, <code>data/</code>, <code>logs/</code> i <code>.venv/</code> z wyszukiwań agenta, chroniąc kontekst przed szumem.</td>
                 </tr>
                 <tr>
-                  <td><strong>Prywatność i sekrety</strong></td>
-                  <td>Zero sekretów w repo (<code>.env</code>, <code>*.dpapi</code>, hasła, dane osobowe/firmowe z <code>data/01_raw..03_curated</code>). Parametryzowany SQL (<code>:param</code>), zakaz <code>eval()</code>/<code>exec()</code>.</td>
-                </tr>
-                <tr>
-                  <td><strong>Informacyjny output CLI</strong></td>
-                  <td>Każda komenda/rozszerzenie CLI ma raportować dokładne zmiany ID (<code>X → Y</code>), listę braków dopasowania, dokładną ścieżkę folderu przy braku wejścia i ścieżki wygenerowanych plików (plus tryb <code>--json</code>).</td>
+                  <td><strong>Bezpieczeństwo, Git i polskie dane</strong></td>
+                  <td>Częste lokalne commity po <code>pbi flow run local-ci</code> (zakaz <code>git push</code> bez prośby), zero sekretów w Git/logach, wcięcia TAB i stabilne <code>lineageTag</code> w TMDL, polskie formaty CSV (<code>;</code>, <code>utf-8-sig</code>, NIP/SKU jako tekst).</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- ================= SLAJD 4 ================= -->
+        <!-- ================= SLAJD 5 ================= -->
         <section class="slide" id="slajd-4" data-title="Skille autorskie (8 runbooków projektu)" data-short="Skille autorskie (8)" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 04 · Skille projektu (Część 1 z 2)</span>
+              <span class="kicker">Slajd 05 · Skille projektu (Część 1 z 2)</span>
               <span class="slide-tag">.agents/skills/ · 8 autorskich</span>
             </div>
             <h2>8 autorskich skilli skrojonych dokładnie pod nasz projekt</h2>
-            <p class="lead">Skille ładują się <strong>na żądanie</strong> (nie zaśmiecają kontekstu, dopóki nie są potrzebne) i działają identycznie w <strong>GitHub Copilot</strong> oraz Antigravity. Możesz filtrować je po domenie:</p>
+            <p class="lead">Skille ładują się <strong>na żądanie</strong> (odchudzone frontmattery oszczędzają 49% tokenów na każdej turze) i działają identycznie w <strong>GitHub Copilot</strong> oraz Antigravity:</p>
           </div>
 
           <div class="filter-bar" role="group" aria-label="Filtruj autorskie skille po domenie">
@@ -1297,7 +1412,7 @@
 
             <article class="card" data-cat="cli">
               <div class="card-title"><code>pbi-cli-workflows</code> <span class="badge badge-teal">CLI Runbook</span></div>
-              <p class="card-sub"><strong>Co potrafi:</strong> Kompletna instrukcja obsługi wszystkich 16 komend <code>pbi</code>, struktury plików YAML (pipeline'y raportów, przepisy <code>recipes/</code>, przepływy <code>flows/</code>), używania flag <code>--dry-run</code>, <code>--skip-missing</code>, <code>--json</code>, regeneracji schematu VS Code (<code>pbi schema</code>) oraz dopisywania nowych wtyczek w <code>app/extensions/</code> bez edycji rdzenia CLI.</p>
+              <p class="card-sub"><strong>Co potrafi:</strong> Kompletna instrukcja obsługi wszystkich 19 komend <code>pbi</code>, struktury plików YAML (pipeline'y raportów, przepisy <code>recipes/</code>, przepływy <code>flows/</code>), flag <code>--dry-run</code>, <code>--skip-missing</code>, <code>--json</code> / <code>--compact</code>, regeneracji schematu VS Code (<code>pbi schema</code>) oraz dopisywania wtyczek w <code>app/extensions/</code>.</p>
             </article>
 
             <article class="card" data-cat="cli">
@@ -1332,11 +1447,11 @@
           </div>
         </section>
 
-        <!-- ================= SLAJD 5 ================= -->
+        <!-- ================= SLAJD 6 ================= -->
         <section class="slide" id="slajd-5" data-title="Skille z skills.sh (7) i komendy Copilota" data-short="Skille zewnętrzne &amp; /" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 05 · Skille zewnętrzne &amp; Slash-Commands</span>
+              <span class="kicker">Slajd 06 · Skille zewnętrzne &amp; Slash-Commands</span>
               <span class="slide-tag">skills-lock.json · 3/3 audyty Safe</span>
             </div>
             <h2>7 przeaudytowanych skilli z <code>skills.sh</code> + gotowe komendy <code>/</code> Copilota</h2>
@@ -1387,12 +1502,13 @@
           <h3>Gotowe komendy <code>/</code> i profil agenta w czacie GitHub Copilot</h3>
           <div class="grid-2">
             <div class="card">
-              <div class="card-title">Komendy <code>/</code> (<code>.github/prompts/</code>)</div>
+              <div class="card-title">6 komend <code>/</code> (<code>.github/prompts/</code>)</div>
               <ul>
-                <li><code>/new-report &lt;nazwa&gt;</code> — skanuje istniejące raporty pod kątem stylu, pyta o UI/UX i nazewnictwo miarek, uruchamia <code>pbi init</code>, buduje pipeline + <code>.pbip</code> i na końcu pyta o zapis wniosków jako skill.</li>
-                <li><code>/adopt-report &lt;nazwa&gt; &lt;ścieżka&gt;</code> — adoptuje <strong>istniejący, działający raport</strong> (<code>.pbip</code> lub <code>.pbix</code> przez <code>pbi init --from</code>), robi commit bazowy i bezpiecznie planuje zmiany bez psucia <code>lineageTag</code> i obecnego stylu.</li>
-                <li><code>/prepare-data &lt;ścieżka&gt;</code> — bada surowy plik (<code>pbi inspect</code>), dobiera przepis <code>transform</code> / <code>join</code> / SQLite i raportuje zmiany ID oraz kwarantannę.</li>
-                <li><code>/review-pbip &lt;raport&gt;</code> — audytuje model TMDL (w tym duplikaty i nadmiar miarek), DAX oraz układ UI/UX stron PBIR.</li>
+                <li><code>/new-report &lt;nazwa&gt;</code> — skanuje istniejące raporty, pyta o UI/UX i nazwy miarek, uruchamia <code>pbi init</code> (z <code>PRD.md</code>/<code>CHANGELOG.md</code>), buduje pipeline + <code>.pbip</code> i po zakończeniu pyta o zapis wniosków jako skill.</li>
+                <li><code>/adopt-report &lt;nazwa&gt; &lt;ścieżka&gt;</code> — adoptuje <strong>istniejący, działający raport</strong> (<code>.pbip</code> lub <code>.pbix</code> przez <code>pbi init --from</code>), robi commit bazowy i chroni <code>lineageTag</code> oraz obecny styl.</li>
+                <li><code>/continue-report &lt;nazwa&gt;</code> — <strong>wznawia pracę w kolejnej sesji</strong> z <code>PRD.md</code> + <code>CHANGELOG.md</code> (bez powtarzania zadanych pytań, elastycznie reagując na zmiany wymagań w trakcie prac).</li>
+                <li><code>/prepare-data &lt;ścieżka&gt;</code> — bada surowy plik (<code>pbi inspect --json</code>), dobiera przepis <code>transform</code> / <code>join</code> / SQLite i raportuje zmiany ID oraz kwarantannę.</li>
+                <li><code>/review-pbip &lt;raport&gt;</code> — audytuje model TMDL (duplikaty/nadmiar miarek), DAX oraz układ UI/UX stron PBIR.</li>
                 <li><code>/local-checkpoint</code> — odpala <code>pbi flow run local-ci</code>, sprawdza <code>git status</code> pod kątem wycieku sekretów/danych i zapisuje czysty lokalny commit.</li>
               </ul>
             </div>
@@ -1407,12 +1523,12 @@
           </div>
         </section>
 
-        <!-- ================= SLAJD 6 ================= -->
-        <section class="slide" id="slajd-6" data-title="Komendy CLI pbi (cz. 1: ETL, Transform, Join)" data-short="Komendy CLI (1/2)" hidden="until-found">
+        <!-- ================= SLAJD 7 ================= -->
+        <section class="slide" id="slajd-6" data-title="Komendy CLI pbi (cz. 1: Diagnostyka, UI, ETL, Join)" data-short="Komendy CLI (1/2)" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 06 · Narzędzie CLI pbi (Część 1 z 2)</span>
-              <span class="slide-tag">Diagnostyka · ETL · Transformacje · Joiny</span>
+              <span class="kicker">Slajd 07 · Narzędzie CLI pbi (Część 1 z 2)</span>
+              <span class="slide-tag">Diagnostyka · Web UI · ETL · Joiny</span>
             </div>
             <h2>Jak działają komendy CLI <code>pbi</code> — dane, przepisy i łączenia</h2>
             <p class="lead">Każda komenda zwraca <strong>czytelny komunikat dla człowieka i agenta</strong> (dokładne podmiany <code>X → Y</code>, brakujące klucze, folder docelowy przy braku pliku wejściowego oraz pełne ścieżki wyjść). Użyj wyszukiwarki poniżej:</p>
@@ -1432,24 +1548,24 @@
               </thead>
               <tbody>
                 <tr>
-                  <td><code>pbi doctor</code></td>
-                  <td>Sprawdza wersję Pythona, obecność <code>.env</code>, katalog <code>SHAREPOINT_SYNC_DIR</code>, załadowane pluginy z <code>app/extensions/</code> oraz pakiety opcjonalne.</td>
+                  <td><code>pbi doctor [--json]</code></td>
+                  <td><strong>13-krokowy, nieblokujący</strong> przegląd środowiska Windows &amp; VS Code: <code>.venv</code>, 12 zewnętrznych rozszerzeń VS Code (pomija wbudowane <code>github.copilot*</code>), ustawienia Copilota, <code>.githooks</code>, PowerShell ExecutionPolicy/LanguageMode, Windows LongPaths, zapis+SQLite, loopback <code>127.0.0.1</code>, <code>.env</code>/<code>SHAREPOINT_SYNC_DIR</code>, DPAPI, proxy i walidacja YAML/<code>.pbip</code>. Brakujące kroki zgłasza jako <code>WARN</code> z instrukcją naprawy.</td>
                 </tr>
                 <tr>
                   <td><code>pbi list [typ]</code></td>
                   <td>Wypisuje pipeline'y, przepisy (<code>recipes</code>) lub zarejestrowane komponenty: <code>connectors</code>, <code>transforms</code>, <code>validators</code>, <code>writers</code>.</td>
                 </tr>
                 <tr>
-                  <td><code>pbi inspect &lt;plik&gt;</code></td>
-                  <td>Szybki podgląd CSV, XLSX/XLSM, Parquet, JSON i SQLite — pokazuje arkusze, nazwane tabele Excela, typy kolumn, liczby nulli i próbkę wierszy.</td>
+                  <td><code>pbi inspect &lt;plik&gt; [--json]</code></td>
+                  <td>Szybki podgląd CSV, XLSX/XLSM, Parquet, JSON i SQLite (arkusze, tabele Excela, typy, nulle, próbka). Flaga <code>--json</code> oszczędza <strong>-65% tokenów</strong> u agentów (automatycznie minifikowany JSON dla aktora <code>agent</code>).</td>
                 </tr>
                 <tr>
                   <td><code>pbi profile &lt;plik&gt;</code></td>
                   <td>Generuje samodzielny raport HTML jakości danych (100% offline, wykresy braków i próbki) do <code>data/02_staging/profile_*.html</code>.</td>
                 </tr>
                 <tr>
-                  <td><code>pbi init &lt;nazwa&gt;</code></td>
-                  <td>Tworzy szkielet nowego raportu w <code>app/reports/&lt;nazwa&gt;/</code> (<code>pbip/</code>, <code>pbix/</code>, <code>pipelines/</code>, <code>README.md</code>) + folder <code>data/01_raw/&lt;nazwa&gt;/</code> (lub <code>--type recipe</code>).</td>
+                  <td><code>pbi init &lt;nazwa&gt; [--from ...] [--prd ...] [--requirements "..."]</code></td>
+                  <td>Tworzy nowy raport w <code>app/reports/&lt;nazwa&gt;/</code> (<code>pbip/</code>, <code>pbix/</code>, <code>pipelines/</code>, <code>PRD.md</code>, <code>CHANGELOG.md</code>, <code>docs/</code>) + <code>data/01_raw/&lt;nazwa&gt;/</code>, <strong>adoptuje istniejący <code>.pbip</code>/<code>.pbix</code> (<code>--from</code>)</strong> albo tworzy przepis (<code>--type recipe</code>).</td>
                 </tr>
                 <tr>
                   <td><code>pbi validate &lt;cel | --all&gt;</code></td>
@@ -1477,11 +1593,15 @@
                 </tr>
                 <tr>
                   <td><code>pbi ui [--port 8765]</code></td>
-                  <td>Uruchamia <strong>100% lokalny panel Web UI</strong> (tylko <code>127.0.0.1</code> + token CSRF, zero zewnętrznych paczek): drag &amp; drop plików do <code>data/01_raw/</code> i <code>data/mappings/</code>, <code>inspect</code>, <code>transform</code>, kreator <code>join</code>, SQLite, <code>init</code>, ustawienia <code>.env</code>/SharePoint oraz zakładka <strong>Dziennik akcji &amp; Statystyki</strong>.</td>
+                  <td>Uruchamia <strong>100% lokalny panel Web UI</strong> (tylko <code>127.0.0.1</code> + token CSRF, zero zewnętrznych paczek): 6 zakładek — Pulpit z paskiem ostrzeżeń środowiska, Drag &amp; Drop plików + <code>transform</code>, Join &amp; SQLite, <strong>Nowy/Adoptowany raport z uploadem pliku wymagań (PRD)</strong>, Ustawienia <code>.env</code>/SharePoint/DPAPI oraz Dziennik akcji + <strong>🩺 Zrzut diagnostyczny</strong>.</td>
                 </tr>
                 <tr>
-                  <td><code>pbi log tail | stats | clear</code></td>
-                  <td>Szczegółowy, bezsekretowy dziennik wszystkich wywołań CLI i UI w konwencji tooli MCP (<code>logs/actions/actions.jsonl</code>, opcjonalnie <code>pbi --actor copilot ...</code>) wraz ze statystykami używanych i <strong>nieużywanych narzędzi</strong> oraz listą ostatnich błędów.</td>
+                  <td><code>pbi log tail | stats | dump | clear</code></td>
+                  <td>Bezsekretowy dziennik akcji (<code>logs/actions/actions.jsonl</code>), <strong>stałe statystyki użycia</strong> (<code>tool_stats.json</code> z trendem miesięcznym, eksportem <code>--export .xlsx</code> i listą nieużywanych narzędzi) oraz <strong><code>pbi log dump</code></strong> — zanonimizowany zrzut diagnostyczny (zero haseł, tokenów, maili ani nazw użytkownika) gotowy do wklejenia w czacie.</td>
+                </tr>
+                <tr>
+                  <td><code>pbi --compact / --pretty</code></td>
+                  <td>Globalne flagi CLI (+ <code>--actor github-copilot</code>): dla agentów AI każdy <code>--json</code> automatycznie minifikuje się w jedną linię (<strong>-29% tokenów</strong>); dla człowieka pozostaje czytelny <code>indent=2</code>.</td>
                 </tr>
               </tbody>
             </table>
@@ -1521,15 +1641,15 @@ pbi join data/samples/sales-demo/sales_2026_01.csv data/mappings/products_map.xl
           </div>
         </section>
 
-        <!-- ================= SLAJD 7 ================= -->
-        <section class="slide" id="slajd-7" data-title="Komendy CLI pbi (cz. 2: SQLite, PBIP, Flow, M365)" data-short="Komendy CLI (2/2)" hidden="until-found">
+        <!-- ================= SLAJD 8 ================= -->
+        <section class="slide" id="slajd-7" data-title="Komendy CLI pbi (cz. 2: SQLite, PBIP, E2E, Flow, M365)" data-short="Komendy CLI (2/2)" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 07 · Narzędzie CLI pbi (Część 2 z 2)</span>
-              <span class="slide-tag">pbi db · pbi pbip · pbi flow · pbi auth/sharepoint</span>
+              <span class="kicker">Slajd 08 · Narzędzie CLI pbi (Część 2 z 2)</span>
+              <span class="slide-tag">pbi db · pbi pbip · pbi e2e · pbi flow · M365</span>
             </div>
-            <h2>Lokalny SQLite, zarządzanie <code>.pbip</code>, lokalne CI/CD i Microsoft 365</h2>
-            <p class="lead">Cztery moduły subkomend zaprojektowane specjalnie pod ograniczone środowisko korporacyjne Windows (brak serwera DB, brak chmurowego CI/CD, uwierzytelnianie kontem firmowym w DPAPI).</p>
+            <h2>SQLite, <code>.pbip</code>, opcjonalne E2E, lokalne CI/CD i Microsoft 365</h2>
+            <p class="lead">Moduły subkomend zaprojektowane pod ograniczone środowisko korporacyjne Windows — bez serwera DB, bez praw admina, z nieblokującym E2E i tokenem DPAPI.</p>
           </div>
 
           <div class="grid-2">
@@ -1561,8 +1681,8 @@ pbi db export --all --single-workbook data/03_curated/sqlite/pbi_model.xlsx</cod
                   <button type="button" class="copy-button" command="--copy" commandfor="code-pbip" aria-label="Kopiuj komendy pbi pbip">Kopiuj</button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre tabindex="0"><code id="code-pbip"># Podgląd tabel, kolumn, miar DAX, relacji i stron PBIR:
-pbi pbip inspect sales-demo
+                <pre tabindex="0"><code id="code-pbip"># Podgląd tabel, kolumn, miar DAX, relacji i stron PBIR (--json dla agentów):
+pbi pbip inspect sales-demo --json
 
 # Dodanie wygenerowanej tabeli XLSX/CSV jako plik .tmdl z partycją M:
 pbi pbip add-table sales-demo data/03_curated/sales-demo/fact_sales.csv
@@ -1570,15 +1690,17 @@ pbi pbip add-table sales-demo data/03_curated/sales-demo/fact_sales.csv
 # Zmiana ścieżki pDataRoot na komputerze Windows:
 pbi pbip set-param sales-demo pDataRoot "C:\repos\pbi-development\data\03_curated"
 
-# Walidacja wcięć TAB w .tmdl, poprawności JSON PBIR oraz semantyczny audyt regresji vs HEAD:
+# Walidacja TAB/JSON oraz semantyczny audyt regresji vs HEAD (lineageTag, wizuale, duplikaty DAX):
 pbi pbip validate sales-demo
 pbi pbip diff sales-demo
 
-# Opcjonalne (nieblokujące) testy E2E Power BI Desktop + zrzut diagnostyczny bez sekretów:
-pbi e2e probe                  # sprawdza PBIDesktop.exe, AdomdClient.dll, msmdsrv i WebView2 CDP
-pbi e2e checklist sales-demo   # offline checklista stron/miar zmienionych od HEAD
-pbi e2e dax sales-demo         # żywe testy miar DAX na otwartym PBI Desktop (0 admina)
-pbi log dump                   # zapisuje zanonimizowany zrzut diagnostyczny do logs/diagnostics/</code></pre>
+# Opcjonalne (nieblokujące!) E2E Power BI Desktop + zrzut diagnostyczny:
+pbi e2e probe                  # sprawdza PBIDesktop.exe, AdomdClient.dll, msmdsrv, WebView2 CDP
+pbi e2e checklist sales-demo   # zawsze dostępna offline ręczna checklista zmian od HEAD
+pbi e2e init sales-demo        # tworzy szablony dax_assertions.yaml i ui_checks.yaml
+pbi e2e dax sales-demo         # żywy smoke-test miar na otwartym PBI Desktop (0 admina)
+pbi e2e ui sales-demo          # opcjonalny Playwright WebView2 CDP / pywinauto + fallback
+pbi log dump --stdout | Set-Clipboard</code></pre>
               </div>
             </div>
 
@@ -1622,11 +1744,11 @@ pbi sharepoint download "Raporty/2026/dane.xlsx" --to data/01_raw/</code></pre>
           </div>
         </section>
 
-        <!-- ================= SLAJD 8 ================= -->
+        <!-- ================= SLAJD 9 ================= -->
         <section class="slide" id="slajd-8" data-title="Uruchomienie projektu na Windows" data-short="Start na Windows" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 08 · Instalacja i pierwszy start</span>
+              <span class="kicker">Slajd 09 · Instalacja i pierwszy start</span>
               <span class="slide-tag">Windows 10/11 · PowerShell · VS Code</span>
             </div>
             <h2>Jak uruchomić projekt na Windows (krok po kroku, bez praw admina)</h2>
@@ -1668,7 +1790,8 @@ git config core.hooksPath .githooks
                 <ul>
                   <li>Otwórz katalog <code>C:\repos\pbi-development</code> w VS Code i kliknij <strong>Install All</strong> (albo <code>Ctrl+Shift+X</code> → <code>@recommended</code> → chmurka <em>Install Workspace Recommended Extensions</em>).</li>
                   <li>Wybierz interpreter Pythona: <code>Ctrl+Shift+P</code> → <strong>Python: Select Interpreter</strong> → <code>.\.venv\Scripts\python.exe</code>.</li>
-                  <li>Sprawdź załadowane pliki Copilota: <code>Ctrl+Shift+P</code> → <strong>Chat: Open Customizations</strong> (zobaczysz instrukcje, 4 prompty <code>/</code>, agenta <em>Power BI Developer</em> i 15 skilli).</li>
+                  <li><code>setup.ps1</code> automatycznie odpala <strong>13-krokowy <code>pbi doctor</code></strong> — brakujące kroki (np. rozszerzenia VS Code, <code>.githooks</code>) pokaże jako nieblokujące <code>WARN</code> z instrukcją naprawy (wbudowany Copilot nie jest zgłaszany jako brak).</li>
+                  <li>Sprawdź załadowane pliki Copilota: <code>Ctrl+Shift+P</code> → <strong>Chat: Open Customizations</strong> (zobaczysz <code>AGENTS.md</code>, 6 promptów <code>/</code>, agenta <em>Power BI Developer</em> i 15 skilli).</li>
                 </ul>
               </div>
             </li>
@@ -1676,10 +1799,11 @@ git config core.hooksPath .githooks
             <li>
               <span class="step-badge">3</span>
               <div>
-                <strong>Uruchom testy i podgląd wizualny (bez wpisywania komend!)</strong>
+                <strong>Uruchom lokalny panel Web UI, testy i podgląd wizualny</strong>
                 <ul>
+                  <li><strong>Lokalny panel operatora w przeglądarce:</strong> wpisz <code>pbi ui</code> (albo <em>Run Task → pbi: launch local Web UI</em>) — otworzy <code>http://127.0.0.1:8765</code> z 6 zakładkami (Drag &amp; Drop plików, join/SQLite, nowy/adoptowany raport + PRD, ustawienia <code>.env</code>/SharePoint, dziennik akcji i zrzut diagnostyczny).</li>
                   <li><strong>Domyślny przycisk <code>F5</code></strong> (lub <code>Ctrl+Shift+B</code>): uruchamia <code>pbi run --all --skip-missing</code> — przelicza wszystkie gotowe lokalne pipeline'y offline i bezpiecznie pomija raporty bez wrzuconych plików.</li>
-                  <li><strong>Panel testów (ikona kolby po lewej):</strong> kliknij <strong>▶ Run Tests</strong>, aby zobaczyć wizualnie wszystkie 34 testy <code>pytest</code>.</li>
+                  <li><strong>Panel testów (ikona kolby po lewej):</strong> kliknij <strong>▶ Run Tests</strong>, aby zobaczyć wizualnie wszystkie <strong>64 testy <code>pytest</code></strong>.</li>
                   <li><strong>Pełne demo + raport HTML + SQLite:</strong> <code>Ctrl+Shift+P</code> → <em>Tasks: Run Task</em> → <code>pbi: flow run daily-bi</code>, a następnie:
                     <div class="copyable" style="margin-block-end:0.25rem">
                       <span class="copy">
@@ -1700,30 +1824,29 @@ git config core.hooksPath .githooks
           </div>
         </section>
 
-        <!-- ================= SLAJD 9 ================= -->
-        <section class="slide" id="slajd-9" data-title="Scenariusze praktyczne (cz. 1: Nowy raport, Excel, Joiny)" data-short="Scenariusze (1/2)" hidden="until-found">
+        <!-- ================= SLAJD 10 ================= -->
+        <section class="slide" id="slajd-9" data-title="Scenariusze praktyczne (cz. 1: Nowy/Istniejący raport, Excel, Joiny)" data-short="Scenariusze (1/2)" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 09 · Playbooki robocze (Część 1 z 2)</span>
-              <span class="slide-tag">Nowy raport · Zewnętrzny Excel · Joiny / SQLite</span>
+              <span class="kicker">Slajd 10 · Playbooki robocze (Część 1 z 2)</span>
+              <span class="slide-tag">Nowy &amp; Istniejący raport · PRD · Zewnętrzny Excel · Joiny</span>
             </div>
             <h2>Co robić w najczęstszych scenariuszach — część 1</h2>
-            <p class="lead">Gotowe receptury krok po kroku do stosowania na co dzień w VS Code z GitHub Copilot i <code>pbi</code> CLI. Kliknij scenariusz, aby rozwinąć lub zwinąć:</p>
+            <p class="lead">Gotowe receptury krok po kroku do stosowania na co dzień w VS Code z GitHub Copilot, lokalnym Web UI (<code>pbi ui</code>) i <code>pbi</code> CLI:</p>
           </div>
 
           <details class="playbook" open>
             <summary>
-              <span>Scenariusz A: Zaczynam nowy raport w monorepo (np. <code>b2b-people</code>)</span>
-              <span class="badge badge-amber">Copilot /new-report</span>
+              <span>Scenariusz A: Nowy raport lub adopcja istniejącego + kontynuacja w kolejnych sesjach</span>
+              <span class="badge badge-amber">/new-report · /adopt-report · /continue-report</span>
             </summary>
             <div class="playbook-body">
               <ol>
-                <li>W czacie GitHub Copilot wybierz agenta <strong>Power BI Developer</strong> i wpisz <code>/new-report b2b-people</code> (albo z terminala: <code>pbi init b2b-people</code>).</li>
-                <li>Agent sprawdzi istniejące raporty i <strong>zapyta Cię o styl wizualny (UI/UX) oraz styl nazewnictwa miarek</strong> (proponując styl z innego raportu lub Twój nowy standard).</li>
-                <li>Wrzuć lokalne pliki źródłowe do nowo utworzonego folderu <code>data/01_raw/b2b-people/</code> (jeśli raport łączy się też z bazą danych — podepniesz ją bezpośrednio w Power BI Desktop lub przez <code>.env</code>).</li>
-                <li>Agent zrobi <code>pbi inspect</code>, zbuduje pipeline <code>app/reports/b2b-people/pipelines/main.yaml</code>, wygeneruje czyste tabele w <code>data/03_curated/b2b-people/</code> i doda je do TMDL przez <code>pbi pbip add-table</code>.</li>
-                <li>Na koniec otwierasz <code>app/reports/b2b-people/pbip/b2b-people.pbip</code> w <strong>Power BI Desktop</strong> → <strong>Refresh</strong> → <strong>Publish</strong> (lub zapisujesz kopię <code>.pbix</code> do <code>app/reports/b2b-people/pbix/</code>).</li>
-                <li>Po zakończeniu raportu agent zapyta, czy zapisać wyciągnięte wnioski jako nowy skill na przyszłość i zrobi lokalny commit (<code>/local-checkpoint</code>).</li>
+                <li><strong>Nowy raport:</strong> wybierz agenta <strong>Power BI Developer</strong> i wpisz <code>/new-report b2b-people</code> (lub <code>pbi init b2b-people --prd brief.md</code> albo w <code>pbi ui</code> zakładka 4). <code>PRD.md</code> jest <strong>opcjonalne</strong> — można zacząć bez niego i dopisywać wymagania w trakcie prac.</li>
+                <li><strong>Istniejący działający raport:</strong> wpisz <code>/adopt-report nazwa "C:\BI\Raport.pbip"</code> (lub <code>.pbix</code>) — zapisuje kopię z oryginalnymi <code>lineageTag</code>, zasila <code>PRD.md</code> obecnymi tabelami/miarami i tworzy <strong>commit bazowy</strong> przed pierwszą zmianą.</li>
+                <li>Wrzuć pliki wejściowe do <code>data/01_raw/&lt;nazwa&gt;/</code> (lub przez Drag &amp; Drop w <code>pbi ui</code>), agent zrobi <code>pbi inspect --json</code>, zbuduje pipeline i podepnie tabele przez <code>pbi pbip add-table</code>.</li>
+                <li><strong>Kontynuacja po przerwie / zmiana wymagań:</strong> w nowej sesji wpisz <code>/continue-report &lt;nazwa&gt;</code> — agent odczyta <code>PRD.md</code> i <code>CHANGELOG.md</code>, nie będzie pytał drugi raz o ustalone rzeczy, wprowadzi nowe zmiany i zaktualizuje oba pliki.</li>
+                <li>Na koniec otwórz <code>pbip/*.pbip</code> w <strong>Power BI Desktop</strong> → <strong>Refresh</strong> → <strong>Publish</strong> (możesz podeprzeć się <code>pbi e2e checklist &lt;nazwa&gt;</code> lub opcjonalnym <code>pbi e2e dax &lt;nazwa&gt;</code>).</li>
               </ol>
             </div>
           </details>
@@ -1793,12 +1916,12 @@ pbi db export --all --single-workbook data/03_curated/sqlite/pbi_model.xlsx</cod
           </details>
         </section>
 
-        <!-- ================= SLAJD 10 ================= -->
-        <section class="slide" id="slajd-10" data-title="Scenariusze praktyczne (cz. 2: Audyt, SharePoint, Automatyzacja, Troubleshooting)" data-short="Scenariusze (2/2)" hidden="until-found">
+        <!-- ================= SLAJD 11 ================= -->
+        <section class="slide" id="slajd-10" data-title="Scenariusze praktyczne (cz. 2: Audyt, SharePoint, Automatyzacja, Diagnostyka)" data-short="Scenariusze (2/2)" hidden="until-found">
           <div class="slide-head">
             <div class="slide-meta">
-              <span class="kicker">Slajd 10 · Playbooki robocze (Część 2 z 2)</span>
-              <span class="slide-tag">Audyt PBIP · SharePoint · Task Scheduler · Troubleshooting</span>
+              <span class="kicker">Slajd 11 · Playbooki robocze (Część 2 z 2)</span>
+              <span class="slide-tag">Audyt PBIP · SharePoint · Task Scheduler · Diagnostyka</span>
             </div>
             <h2>Co robić w kolejnych scenariuszach + szybkie rozwiązywanie problemów</h2>
             <p class="lead">Praca na istniejącym raporcie, bezpieczne pobieranie plików z Microsoft 365, harmonogram zadań na Windows oraz najczęstsze błędy i ich rozwiązania.</p>
@@ -1897,6 +2020,10 @@ pbi db export --all --single-workbook data/03_curated/sqlite/pbi_model.xlsx</cod
                 <tr>
                   <td><code>pbi run --all</code> zgłasza brak pliku wejściowego</td>
                   <td>Użyj trybu domyślnego <code>pbi run --all --skip-missing</code> (lub wrzuć brakujący plik do ścieżki wskazanej w komunikacie CLI).</td>
+                </tr>
+                <tr>
+                  <td>Coś nie działa na firmowym Windowsie / problem z E2E lub środowiskiem</td>
+                  <td>Uruchom <code>pbi doctor</code> (13-krokowy check wymagań) oraz wygeneruj zanonimizowany zrzut: <code>pbi log dump --stdout | Set-Clipboard</code> (albo przycisk <strong>🩺 Zrzut diagnostyczny</strong> w <code>pbi ui</code> → zakładka 6) i wklej do czatu — zero haseł, tokenów, danych i nazw użytkownika.</td>
                 </tr>
               </tbody>
             </table>
