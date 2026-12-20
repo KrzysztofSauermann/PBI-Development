@@ -4,7 +4,7 @@
 
 **Docelowy stos:** Windows (PowerShell, lokalne CI/CD `pbi flow`) · lokalne pliki Excel/CSV/SQLite (+ opcjonalnie PostgreSQL i SharePoint `local_sync`/DPAPI) · **`.pbip` (TMDL + PBIR) dla agentów → eksport/publikacja z Power BI Desktop (`.pbix`/Service)** · Polars.
 
-> **Interaktywna prezentacja środowiska (10 slajdów, 100% offline + GitHub Pages):**
+> **Interaktywna prezentacja środowiska (11 slajdów ze schematem pracy, 100% offline + GitHub Pages):**
 > - Online (GitHub Pages): **https://krzysztofsauermann.github.io/PBI-Development/**
 > - Lokalnie: otwórz [`docs/index.html`](docs/index.html) (`start docs\index.html` na Windows lub `open docs/index.html` na macOS).
 
@@ -18,7 +18,7 @@ pbi-development/
 │   ├── src/pbi_cli/                 # Kod źródłowy narzędzia CLI `pbi`
 │   ├── extensions/                  # Automatycznie ładowane pluginy projektu (bez edycji rdzenia CLI)
 │   ├── recipes/                     # Przepisy przeróbki zewnętrznych plików (`pbi transform`)
-│   ├── reports/<nazwa-raportu>/     # Oddzielny katalog dla każdego raportu (pbip/ TMDL+PBIR, pbix/ eksport, pipelines/, README.md)
+│   ├── reports/<nazwa-raportu>/     # Oddzielny katalog raportu (pbip/ TMDL+PBIR, pbix/, pipelines/, PRD.md, CHANGELOG.md, docs/, opt. tests/)
 │   ├── shared/pipelines/            # Wspólne wymiary (np. dim_calendar.yaml)
 │   ├── flows/                       # Lokalny odpowiednik CI/CD (`pbi flow run local-ci`, `daily-bi`)
 │   ├── automations/power-automate/  # Opis i eksporty przepływów Power Automate
@@ -33,11 +33,11 @@ pbi-development/
 │   └── samples/                     # Małe, syntetyczne pliki przykładowe (wersjonowane w Git)
 ├── docs/                            # Interaktywna prezentacja GitHub Pages (`index.html`), architektura (`architecture.md`) i VS Code/npm (`vscode-and-npm-toolkit.md`)
 ├── .agents/skills/                  # 15 skilli wyłącznie w projekcie (8 autorskich + 7 z skills.sh — dla GitHub Copilot i Antigravity)
-├── .github/                         # Konfiguracja GitHub Copilot (copilot-instructions.md, instructions/, prompts/, agents/)
-├── .vscode/                         # Polecane rozszerzenia (w tym Copilot), walidacja YAML, Tasks i `launch.json`
-├── .githooks/                       # Lokalny hook `pre-commit` (blokada sekretów + walidacja + ruff)
-├── logs/                            # Logi przebiegów (gitignored)
-├── AGENTS.md                        # Uniwersalne reguły projektu (wspierane przez GitHub Copilot i Antigravity)
+├── .github/                         # GitHub Copilot (cienka delta copilot-instructions.md, instructions/, 6 prompts/, agents/, hooks/pbip-guard.json)
+├── .vscode/                         # Polecane rozszerzenia, `search.exclude` (oszczędność tokenów), walidacja YAML, Tasks i `launch.json`
+├── .githooks/                       # Lokalny hook `pre-commit` (sekrety + validate + ruff + `pbi pbip diff --strict`)
+├── logs/                            # Action log (`actions.jsonl`), stałe statystyki (`tool_stats.json`), zrzuty diagnostyczne (`diagnostics/`) (gitignored)
+├── AGENTS.md                        # Jedyne zwięzłe źródło prawdy dla agentów AI (GitHub Copilot i Antigravity; -68% tokenów/turę)
 ├── skills-lock.json                 # Rejestr źródeł i hashy skilli doinstalowanych z skills.sh
 └── pyproject.toml
 ```
@@ -133,7 +133,7 @@ Po uruchomieniu `.\app\scripts\setup.ps1` i otwarciu folderu `pbi-development` w
 
 ### 1. Instalacja i debugowanie CLI z debuggera VS Code (`.vscode/launch.json`)
 1. Otwórz panel **Run and Debug** (`Ctrl+Shift+D`).
-2. Wybierz konfigurację z listy i naciśnij **`F5`** (zestawienie wszystkich 12 trybów debuggera i 13 zadań znajduje się w sekcji **[Tryby uruchomieniowe — pełna instrukcja](#tryby-uruchomieniowe--pełna-instrukcja)** poniżej).
+2. Wybierz konfigurację z listy i naciśnij **`F5`** (zestawienie wszystkich **14 trybów debuggera** i **20 zadań** znajduje się w sekcji **[Tryby uruchomieniowe — pełna instrukcja](#tryby-uruchomieniowe--pełna-instrukcja)** poniżej).
 
 ### 2. Wizualny panel testów (`pytest`)
 1. Zainstaluj polecane rozszerzenia z `.vscode/extensions.json`: kliknij **Install All** w prawym dolnym rogu VS Code (albo naciśnij `Ctrl+Shift+X` → wpisz `@recommended` → kliknij ikonę chmurki *Install Workspace Recommended Extensions*).
@@ -207,6 +207,10 @@ W projekcie masz **3 sposoby uruchamiania**:
 | `pbi: flow run daily-bi (end-to-end automation)` | Odpala pełny lokalny obieg BI generujący wszystkie przykładowe dane, bazę SQLite i raport HTML. |
 | `pbi: auth login (Microsoft 365 browser + DPAPI)` | Otwiera okno logowania Microsoft 365 i zapisuje token zaszyfrowany przez Windows DPAPI. |
 | `pbi: auth status` | Pokazuje status logowania Microsoft 365 i ścieżkę pliku DPAPI (bez wyświetlania sekretów). |
+| `pbi: log tail (chronologiczny dziennik akcji)` | Pokazuje ostatnie 30 wywołań CLI/UI/hooków z `logs/actions/actions.jsonl` (bez sekretów). |
+| `pbi: log stats (statystyki użycia i nieużywane narzędzia)` | Wyświetla stałe statystyki narzędzi (`tool_stats.json`), trend miesięczny i listę nigdy nieużywanych komend. |
+| `pbi: log dump (zrzut diagnostyczny bez sekretów)` | Zapisuje zanonimizowany zrzut diagnostyczny (13-krokowe wymagania Windows, sonda E2E, błędy, logi) do `logs/diagnostics/`. |
+| `pbi: e2e probe (opcjonalna diagnostyka Power BI Desktop E2E)` | Bezpieczna, tylko do odczytu sonda gotowości opcjonalnego E2E na Windowsie (`PBIDesktop.exe`, `AdomdClient.dll`, `msmdsrv`, WebView2 CDP). |
 | `pytest: run test suite` | Uruchamia wszystkie testy (`pytest -v`; zadanie grupy *Test*). |
 
 ### C. Tryby i flagi wykonawcze CLI (terminal / YAML / Harmonogram zadań)
@@ -216,7 +220,8 @@ W projekcie masz **3 sposoby uruchamiania**:
 | :--- | :--- |
 | `--skip-missing` | W `pbi run`: bezpiecznie pomija datasety/raporty, dla których użytkownik jeszcze nie wrzucił lokalnych plików wejściowych (zamiast przerywać cały przebieg błędem). |
 | `--dry-run` | Pokazuje plan wykonania (jakie kroki/datasety i pliki wyjściowe powstaną) **bez czytania ani zapisywania danych**. |
-| `--json` | Zwraca czysty, ustrukturyzowany raport JSON (z `changes_sample`, `unmatched_keys_sample`, ścieżkami wyjść i błędami) — idealny dla agentów AI i skryptów. |
+| `--json` | Zwraca ustrukturyzowany JSON (`run`, `transform`, `inspect`, `pbip inspect`, `pbip diff`, `doctor`, `e2e`, `log`). Dla aktora `agent` JSON automatycznie minifikuje się w jedną linię (**-29% do -65% tokenów**). |
+| `--compact` / `--pretty` / `--actor` | Globalne flagi CLI (`pbi --actor github-copilot ...`, `pbi --compact ...`): tagują wywołania w action logu i sterują minifikacją JSON. |
 | `--param klucz=wartosc` (`-p`) | Nadpisuje parametry szablonów `{{klucz}}` w YAML bez edycji pliku (np. `--param end_date=2028-12-31`). |
 | `--dataset nazwa` (`-d`) | W `pbi run`: uruchamia tylko wskazany dataset plus jego wymagane zależności (`depends_on`). |
 | `--fail-fast` | W `pbi run`: zatrzymuje pipeline natychmiast na pierwszym błędzie zamiast kontynuować pozostałe niezależne datasety. |
@@ -270,13 +275,13 @@ W **Harmonogramie zadań Windows** (*Task Scheduler*) utwórz zadanie z akcją:
 | :--- | :--- |
 | `pbi doctor [--json]` | Krok po kroku sprawdza 13 wymagań środowiska i Windows (`.venv`, **rozszerzenia VS Code**, ustawienia Copilota, `.githooks`, PowerShell ExecutionPolicy/LanguageMode, długie ścieżki Windows, zapis + SQLite, loopback `127.0.0.1`, `.env`/`SHAREPOINT_SYNC_DIR`, DPAPI, proxy i walidację YAML/`.pbip`) — brakujące kroki zgłasza jako **nieblokujące ostrzeżenia (`WARN`) z instrukcją jak naprawić**. |
 | `pbi list [pipelines\|recipes\|connectors\|transforms\|validators\|writers]` | Wyświetla wykryte pipeline'y, przepisy lub zarejestrowane komponenty. |
-| `pbi inspect <plik>` | Szybki podgląd CSV/XLSX/Parquet/SQLite (arkusze, tabele Excela/SQLite, typy, nulle, próbka). |
+| `pbi inspect <plik> [--json]` | Szybki podgląd CSV/XLSX/Parquet/SQLite (arkusze, tabele Excela/SQLite, typy, nulle, próbka); tryb `--json` oszczędza ~65% tokenów u agentów. |
 | `pbi profile <plik>` | Generuje offline'owy raport jakości danych HTML (otwierany w przeglądarce / VS Code). |
-| `pbi ui [--port 8765] [--no-browser]` | Uruchamia 100% lokalny panel przeglądarkowy (`127.0.0.1`) z 6 zakładkami: pulpitem raportów, drag & drop plików, transformacjami, join/SQLite, `init`, ustawieniami `.env`/SharePoint/DPAPI oraz **Dziennikiem akcji & Statystykami**. |
-| `pbi log tail\|stats\|dump\|clear` | Chronologiczny, lokalny action log (`logs/actions/actions.jsonl`, bez sekretów), stałe statystyki używanych i **nieużywanych** narzędzi (`tool_stats.json`) oraz **zrzut diagnostyczny (`pbi log dump`)** z zanonimizowanymi ścieżkami/błędami/sondą E2E gotowy do wklejenia w czacie (`pbi log dump --stdout \| Set-Clipboard`). |
+| `pbi ui [--port 8765] [--no-browser]` | Uruchamia 100% lokalny panel przeglądarkowy (`127.0.0.1`) z 6 zakładkami: pulpitem z paskiem wymagań środowiska i checklistą, drag & drop plików + `transform`, join/SQLite, nowym/adoptowanym raportem + uploadem pliku wymagań (PRD), `.env`/SharePoint/DPAPI oraz Dziennikiem akcji + **🩺 Zrzutem diagnostycznym**. |
+| `pbi log tail\|stats\|dump\|clear` | Chronologiczny, lokalny action log (`logs/actions/actions.jsonl`, bez sekretów), stałe statystyki używanych i **nieużywanych** narzędzi (`tool_stats.json`) oraz **zrzut diagnostyczny (`pbi log dump`)** z 13-krokowym checkiem Windows, sondą E2E i zanonimizowanymi błędami/ścieżkami (`pbi log dump --stdout \| Set-Clipboard`). |
 | `pbi e2e probe\|init\|launch\|dax\|ui\|checklist` | **Opcjonalne, nieblokujące** testy E2E dla lokalnego Power BI Desktop (Windows): sonda środowiska (`probe`), żywe testy miar DAX na otwartym `msmdsrv.exe` (`dax`, bez admina/ODBC), opcjonalny Playwright WebView2 CDP / `pywinauto` + diff screenshotów (`ui`, extra `.[e2e-playwright]` / `.[e2e-win]`) oraz zawsze dostępna offline ręczna checklista (`checklist`). |
-| `pbi init <nazwa> [--from <istniejący.pbip\|.pbix>] [--type report\|recipe] [--source ...]` | Tworzy nowy raport w `app/reports/<nazwa>/` (z `.pbip`, `pbix/`, `pipelines/`, `data/01_raw/<nazwa>/`), **adoptuje istniejący działający raport (`--from`) z zachowaniem `lineageTag`/miar/stron** albo tworzy przepis w `app/recipes/`. |
-| `pbi pbip init\|inspect\|validate\|diff\|set-param\|add-table` | Obsługa projektów `.pbip` (TMDL + PBIR): podgląd tabel/miar/stron, walidacja TAB/JSON, **semantyczny diff i wykrywacz regresji (`diff`: `lineageTag`, zerwane wiązania wizuali, duplikaty DAX)**, zmiana `pDataRoot`, generowanie tabel TMDL. |
+| `pbi init <nazwa> [--from <path>] [--prd <plik>] [--requirements "..."]` | Tworzy nowy raport w `app/reports/<nazwa>/` (`.pbip`, `pbix/`, `pipelines/`, opcjonalne `PRD.md`, `CHANGELOG.md`, `docs/`, `data/01_raw/<nazwa>/`), **adoptuje istniejący raport (`--from`) z zachowaniem `lineageTag`/miar/stron** albo tworzy przepis (`--type recipe`). |
+| `pbi pbip init\|inspect\|validate\|diff\|set-param\|add-table` | Obsługa projektów `.pbip` (TMDL + PBIR): podgląd tabel/miar/stron (`inspect --json`), walidacja TAB/JSON, **semantyczny diff i wykrywacz regresji (`diff`: `lineageTag`, zerwane wiązania wizuali, duplikaty DAX)**, zmiana `pDataRoot`, generowanie tabel TMDL. |
 | `pbi transform <plik> --recipe <przepis> [--output <plik>] [--json]` | Przerabia wskazany zewnętrzny plik Excel/CSV (mapowanie ID, reguły, kwarantanna) i pokazuje raport zmian. |
 | `pbi join <lewy> <prawy> --how left\|right\|inner\|full ...` | Łączy dwa źródła (Excel, CSV, Parquet, SQLite), wybiera wskazane kolumny i zapisuje do XLSX/CSV/Parquet/SQLite. |
 | `pbi db import\|export\|query\|tables\|drop` | Import plików do lokalnego SQLite, zapytania/widoki SQL i eksport tabel do XLSX/CSV (lub jednego skoroszytu) dla Power BI. |
@@ -305,24 +310,31 @@ git commit -m "chore: initialize pbi-development workspace and CLI"
 
 Środowisko agentowe jest skonfigurowane **wyłącznie w obrębie tego repozytorium** (bez globalnych instalacji w `~/` i bez symlinków, więc bezproblemowo klonuje się na firmowym Windowsie bez praw administratora):
 
-- **Instrukcje główne:** [`.github/copilot-instructions.md`](.github/copilot-instructions.md) (natywne dla GitHub Copilot) oraz [`AGENTS.md`](AGENTS.md) (wspierane przez GitHub Copilot i Antigravity).
+- **Instrukcje główne (zoptymalizowane: -68% tokenów/turę):** [`AGENTS.md`](AGENTS.md) jako jedyne zwięzłe źródło prawdy + cienka delta [`.github/copilot-instructions.md`](.github/copilot-instructions.md) (bez duplikowania treści; `search.exclude` w `.vscode/settings.json` chroni kontekst przed indeksowaniem `docs/index.html`, `data/` i `logs/`).
+- **Kluczowe zasady pracy agentów (w `AGENTS.md`):**
+  - **Focus & zwięzłość:** idź prosto do celu bez zbędnych ulepszeń, o które użytkownik nie prosił; zwięzły język bez gadulstwa.
+  - **UI/UX i styl wizualny:** jeśli raport ma już dostarczony **theme JSON i/lub background image** (w `StaticResources/` lub `docs/`) albo ma istniejący styl — agent korzysta z nich bez pytania; o styl pyta wyłącznie, gdy brakuje motywu.
+  - **Higiena DAX:** zero duplikatów miarek, minimalna liczba miarek, dopasowanie nazewnictwa do raportu (lub pytanie z przykładami z innych raportów).
+  - **Ciągłość sesji (`PRD.md` + `CHANGELOG.md`):** opcjonalne i nieblokujące — agent nie wymaga pełnego PRD przed startem, aktualizuje `PRD.md` w locie przy zmianie wymagań w trakcie prac i dopisuje zwięzłą historię sesji w `CHANGELOG.md`.
+  - **Uczenie się:** pytanie o zapis wniosków jako skill wyłącznie po ukończeniu raportu lub dużej zmianie.
 - **Instrukcje automatyczne wg edytowanych plików (`.github/instructions/`):**
   - `pbip-tmdl-pbir.instructions.md` — włącza się przy edycji `app/reports/**/pbip/**` (wcięcia TAB w TMDL, stabilne `lineageTag`, schemat gwiazdy, `pbi pbip validate`),
   - `pipelines-yaml.instructions.md` — przy plikach YAML (`app/{recipes,reports,shared,flows}/**/*.yaml`),
   - `python-cli.instructions.md` — przy kodzie Pythona w `app/**/*.py`.
-- **Gotowe komendy `/` w czacie GitHub Copilot (`.github/prompts/`):**
-  - `/new-report` — tworzy nowy raport w monorepo (`pbi init`), sprawdza surowe pliki, buduje pipeline i `.pbip`,
+- **6 gotowych komend `/` w czacie GitHub Copilot (`.github/prompts/`):**
+  - `/new-report` — tworzy nowy raport (`pbi init`), wykorzystuje dostarczony brief/theme JSON lub dopytuje tylko o brakujące rzeczy, buduje pipeline i `.pbip`,
   - `/adopt-report` — adoptuje **istniejący, działający raport** (`.pbip` lub `.pbix`) przez `pbi init --from`, zapisuje czysty commit bazowy i pilnuje dotychczasowego stylu oraz `lineageTag`,
-  - `/prepare-data` — analizuje zewnętrzne pliki Excel/CSV i przygotowuje powtarzalny `pbi transform` / `pbi join` / SQLite z audytem ID i kwarantanną,
+  - `/continue-report` — wznawia pracę nad raportem w kolejnej sesji z `PRD.md` + `CHANGELOG.md` (bez powtarzania zadanych pytań, elastycznie aktualizując wymagania w trakcie prac),
+  - `/prepare-data` — analizuje zewnętrzne pliki Excel/CSV (`pbi inspect --json`) i przygotowuje powtarzalny `pbi transform` / `pbi join` / SQLite z audytem ID i kwarantanną,
   - `/review-pbip` — przeprowadza pełny audyt modelu `.pbip` (TMDL, DAX, układ stron PBIR),
   - `/local-checkpoint` — uruchamia `pbi flow run local-ci`, sprawdza `git status` pod kątem sekretów i robi lokalny commit.
 - **Dedykowany profil agenta (`.github/agents/powerbi-dev.agent.md`):** w panelu Copilot Chat możesz wybrać agenta **Power BI Developer**.
 - **Beztokenowe hooki strażnika `.pbip` (`.github/hooks/pbip-guard.json`):** `PostToolUse` i `Stop` automatycznie logują każdą edycję agenta w `app/reports/*/pbip/` i sprawdzają regresje (`lineageTag`, zerwane wiązania `visual.json` ↔ TMDL, TAB/JSON) do `logs/actions/actions.jsonl` i stałego `tool_stats.json` — **0 zużytych tokenów**, gdy nie ma błędów.
-- **15 skilli w `.agents/skills/`** (automatycznie wykrywanych przez GitHub Copilot i Antigravity dzięki ustawieniom `chat.useAgentSkills: true` i `chat.useAgentsMdFile: true` w `.vscode/settings.json`):
+- **15 skilli w `.agents/skills/`** (odchudzone, rozłączne frontmattery `-49%` tokenów; automatycznie wykrywane przez GitHub Copilot i Antigravity):
   - **8 autorskich skilli projektu:** `power-bi-development`, `pbi-cli-workflows`, `pbi-joins-and-sqlite`, `excel-data-prep`, `python-data-engineering`, `sharepoint-integration`, `power-automate-flows`, `git-and-workspace-ops`,
   - **7 przeaudytowanych skilli z `skills.sh` (tryb `--copy`, zero symlinków, śledzone w `skills-lock.json`):** `powerbi-modeling`, `power-bi-dax-optimization`, `power-bi-model-design-review`, `power-bi-report-design-consultation` (`github/awesome-copilot`), `xlsx` (`anthropics/skills`, bez linuksowych skryptów LibreOffice), `verification-before-completion` i `systematic-debugging` (`obra/superpowers`).
 
-**Szybka weryfikacja w VS Code na Windows:** zainstaluj polecane rozszerzenia (`github.copilot`, `github.copilot-chat` i resztę z `.vscode/extensions.json`), otwórz paletę poleceń (`Ctrl+Shift+P`) i uruchom **`Chat: Open Customizations`** — zobaczysz tam wszystkie załadowane instrukcje, prompty `/`, agenta i 15 skilli z projektu.
+**Szybka weryfikacja w VS Code na Windows:** uruchom `pbi doctor` (sprawdza 13 kroków gotowości; wbudowane rozszerzenia `github.copilot*` nie są zgłaszane jako brak), a w palecie poleceń (`Ctrl+Shift+P`) otwórz **`Chat: Open Customizations`** — zobaczysz tam `AGENTS.md`, 6 promptów `/`, agenta i 15 skilli z projektu. Pełny wizualny schemat pracy znajdziesz na slajdzie 2 w [`docs/index.html`](docs/index.html#slajd-2-workflow).
 
 ## VS Code + `npm` bez praw administratora
 
