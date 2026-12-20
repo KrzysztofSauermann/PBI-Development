@@ -30,6 +30,7 @@ from pbi_cli.diagnostics import (
 )
 from pbi_cli.e2e import build_manual_checklist, probe_e2e_environment
 from pbi_cli.pbip_audit import audit_pbip_against_git
+from pbi_cli.readiness import run_readiness_checks
 from pbi_cli.ui.service import MAX_UPLOAD_BYTES, PbiUiService, _ensure_within
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -394,6 +395,30 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                         },
                     )
                 self._send_json(chk)
+            elif path == "/api/readiness":
+                silent = q("silent", "0") in {"1", "true", "yes"}
+                if silent:
+                    self._send_json(run_readiness_checks(self.server.project_root))
+                else:
+                    with track_action(
+                        self.server.project_root,
+                        tool="pbi.doctor",
+                        surface="ui",
+                        args={"mode": "readiness"},
+                    ):
+                        res = run_readiness_checks(self.server.project_root)
+                        record_action_detail(
+                            summary=(
+                                f"Readiness check: {res['ok_count']} OK, "
+                                f"{res['warn_count']} WARN, {res['info_count']} INFO"
+                            ),
+                            metrics={
+                                "ok_count": res["ok_count"],
+                                "warn_count": res["warn_count"],
+                                "warning_ids": [w["id"] for w in res["warnings"]],
+                            },
+                        )
+                    self._send_json(res)
             else:
                 self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
         except (PbiCliError, ValueError) as exc:

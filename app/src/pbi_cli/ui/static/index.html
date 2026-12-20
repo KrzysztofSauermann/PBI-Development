@@ -53,6 +53,13 @@
 
       <!-- ==================== TAB 1: DASHBOARD ==================== -->
       <section class="panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-btn-dashboard">
+        <div class="notice warn" id="readinessBanner" hidden style="display:none;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-block-end:0.9rem">
+          <div id="readinessBannerText"></div>
+          <div class="btn-row" style="margin:0">
+            <button type="button" class="btn btn-sm btn-amber" id="btnShowReadinessDetails">Pokaż szczegóły i jak naprawić</button>
+            <button type="button" class="btn btn-sm" id="btnDismissReadiness">Ukryj</button>
+          </div>
+        </div>
         <div class="stats-row" id="statsRow"></div>
 
         <div class="section-head">
@@ -529,6 +536,7 @@
               <option value="30">Ostatnie 30 dni</option>
             </select>
             <button type="button" class="btn btn-sm btn-amber" id="btnDiagnosticDump">🩺 Zrzut diagnostyczny</button>
+            <button type="button" class="btn btn-sm" id="btnReadinessCheck">✅ Wymagania środowiska</button>
             <button type="button" class="btn btn-sm" id="btnE2eProbe">🧪 Sonda E2E</button>
             <button type="button" class="btn btn-sm" id="btnReloadLogs">↻ Odśwież</button>
             <button type="button" class="btn btn-sm btn-danger" id="btnClearLogs">Wyczyść dziennik (zachowaj statystyki)</button>

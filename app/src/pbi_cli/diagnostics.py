@@ -22,6 +22,7 @@ import platform
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,7 @@ from pbi_cli.e2e import probe_e2e_environment
 from pbi_cli.io_utils import atomic_write_path
 from pbi_cli.pbip import resolve_pbip_dir, validate_pbip
 from pbi_cli.pbip_audit import audit_pbip_against_git, discover_pbip_reports
+from pbi_cli.readiness import run_readiness_checks
 from pbi_cli.registry import LOADED_PLUGINS, PLUGIN_ERRORS, discover_plugins
 
 _WIN_USER_PATH_RE = re.compile(r"([A-Za-z]:[\\/]+Users[\\/]+)([^\\/\s'\"`]+)", re.IGNORECASE)
@@ -233,22 +235,41 @@ def build_diagnostic_dump(
     limit: int = 40,
     include_e2e_probe: bool = True,
     include_pbip: bool = True,
+    include_readiness: bool = True,
     registered_tools: list[str] | None = None,
+    on_progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Assemble a complete, strictly redacted diagnostic dump for troubleshooting."""
     root = project_root.resolve()
+    if on_progress:
+        on_progress("Zbieram informacje o środowisku, .env i Git...")
     discover_plugins(root)
     env_exists, env_keys = _read_env_key_presence(root)
 
     opt_pkgs = {pkg: (importlib.util.find_spec(pkg) is not None) for pkg in _OPTIONAL_PACKAGES}
 
+    readiness: dict[str, Any] | None = None
+    if include_readiness:
+        def _step_cb(item: dict[str, Any]) -> None:
+            if on_progress:
+                st = str(item.get("status", "info")).upper()
+                on_progress(
+                    f"[{item['step']}/{item['total']}] {item['title']} -> {st}"
+                )
+
+        readiness = run_readiness_checks(root, on_step_done=_step_cb)
+
     e2e_probe: dict[str, Any] | None = None
     if include_e2e_probe:
+        if on_progress:
+            on_progress("Sprawdzam opcjonalną sondę Power BI Desktop & E2E...")
         try:
             e2e_probe = probe_e2e_environment(root, check_cdp=True)
         except Exception as exc:
             e2e_probe = {"error": f"{type(exc).__name__}: {exc}"}
 
+    if on_progress:
+        on_progress("Zbieram status raportów .pbip, statystyki narzędzi i dziennik akcji...")
     stats = compute_action_stats(root, registered_tools=registered_tools)
     all_recent = read_action_events(root, limit=max(limit, 80), newest_first=True)
     recent_failures = [ev for ev in all_recent if ev.get("status") == "failed"][:15]
@@ -271,7 +292,7 @@ def build_diagnostic_dump(
     ]
 
     raw_dump: dict[str, Any] = {
-        "dump_version": 1,
+        "dump_version": 2,
         "generated_at_utc": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "privacy_guarantee": (
             "Redacted: zero secrets, tokens, passwords, raw .env values, "
@@ -289,6 +310,7 @@ def build_diagnostic_dump(
             "plugins_loaded": sorted(LOADED_PLUGINS),
             "plugin_errors": list(PLUGIN_ERRORS),
         },
+        "readiness": readiness,
         "git": _collect_git_summary(root),
         "e2e_probe": e2e_probe,
         "pbip_reports": _collect_pbip_summary(root) if include_pbip else [],
@@ -328,6 +350,7 @@ def build_diagnostic_dump(
 def format_diagnostic_dump_markdown(dump: dict[str, Any]) -> str:
     """Render a diagnostic dump as clean, compact Markdown ready to paste into chat."""
     env = dump.get("environment") or {}
+    readiness = dump.get("readiness") or {}
     git = dump.get("git") or {}
     e2e = dump.get("e2e_probe") or {}
     stats = dump.get("tool_stats") or {}
@@ -382,8 +405,30 @@ def format_diagnostic_dump_markdown(dump: dict[str, Any]) -> str:
                 f"  - Zmodyfikowane pliki kodu: `{', '.join(git['dirty_code_files'][:12])}`"
             )
 
+    if readiness and readiness.get("checks"):
+        lines.extend(
+            [
+                "",
+                "## 2. Wymagania środowiska i gotowość Windows (nieblokujące)",
+                f"- **Podsumowanie:** `{readiness.get('ok_count', 0)} OK` · "
+                f"`{readiness.get('warn_count', 0)} WARN` · "
+                f"`{readiness.get('info_count', 0)} INFO`",
+                "",
+                "| # | Sprawdzenie | Status | Wynik | Jak zareagować |",
+                "| ---: | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for chk in readiness["checks"]:
+            t_clean = str(chk.get("title") or "").replace("|", "/")
+            s_clean = str(chk.get("summary") or "").replace("|", "/")
+            a_clean = str(chk.get("action") or "-").replace("|", "/")
+            lines.append(
+                f"| {chk.get('step')} | {t_clean} | `{str(chk.get('status', '')).upper()}` | "
+                f"{s_clean} | {a_clean} |"
+            )
+
     if e2e:
-        lines.extend(["", "## 2. Diagnostyka Power BI Desktop & E2E (opcjonalne)"])
+        lines.extend(["", "## 3. Diagnostyka Power BI Desktop & E2E (opcjonalne)"])
         if e2e.get("error"):
             lines.append(f"- Błąd sondy E2E: `{e2e['error']}`")
         else:
@@ -413,7 +458,7 @@ def format_diagnostic_dump_markdown(dump: dict[str, Any]) -> str:
                     lines.append(f"| `{k}` | `{v.get('status')}` | {reason_clean} |")
 
     if pbips:
-        lines.extend(["", "## 3. Raporty `.pbip`"])
+        lines.extend(["", "## 4. Raporty `.pbip`"])
         for rep in pbips:
             st = "OK" if rep.get("valid") else "ERROR"
             lines.append(
@@ -430,7 +475,7 @@ def format_diagnostic_dump_markdown(dump: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 4. Statystyki narzędzi (stały rejestr)",
+            "## 5. Statystyki narzędzi (stały rejestr)",
             f"- **Wywołania:** `{stats.get('total_calls', 0)}` · "
             f"**Sukces:** `{stats.get('success_rate_pct', 0)}%` · "
             f"**Błędy:** `{stats.get('failed_calls', 0)}` · "
@@ -445,7 +490,7 @@ def format_diagnostic_dump_markdown(dump: dict[str, Any]) -> str:
         )
         lines.append(f"- **Top narzędzia:** {top_txt}")
 
-    lines.extend(["", f"## 5. Ostatnie błędy ({len(failures)})"])
+    lines.extend(["", f"## 6. Ostatnie błędy ({len(failures)})"])
     if not failures:
         lines.append("_Brak błędów w ostatnich zdarzeniach dziennika akcji._")
     else:
@@ -462,7 +507,7 @@ def format_diagnostic_dump_markdown(dump: dict[str, Any]) -> str:
             if ev.get("metrics"):
                 lines.append(f"  - **Metrics:** `{json.dumps(ev['metrics'], ensure_ascii=False)}`")
 
-    lines.extend(["", f"## 6. Ostatnie akcje chronologicznie ({len(actions)})"])
+    lines.extend(["", f"## 7. Ostatnie akcje chronologicznie ({len(actions)})"])
     if not actions:
         lines.append("_Brak zarejestrowanych akcji._")
     else:
@@ -484,7 +529,7 @@ def format_diagnostic_dump_markdown(dump: dict[str, Any]) -> str:
             )
 
     if flows:
-        lines.extend(["", f"## 7. Ostatnie przebiegi `pbi flow` ({len(flows)})"])
+        lines.extend(["", f"## 8. Ostatnie przebiegi `pbi flow` ({len(flows)})"])
         for fl in flows:
             lines.append(
                 f"- `{fl.get('started_at_utc')}` **`{fl.get('flow')}`** -> `{fl.get('status')}` "
@@ -507,14 +552,18 @@ def write_diagnostic_dump(
     output_path: Path | None = None,
     limit: int = 40,
     include_e2e_probe: bool = True,
+    include_readiness: bool = True,
     registered_tools: list[str] | None = None,
+    on_progress: Callable[[str], None] | None = None,
 ) -> tuple[Path, dict[str, Any], str]:
     """Generate and persist a sanitized diagnostic dump to `logs/diagnostics/` (or custom path)."""
     dump = build_diagnostic_dump(
         project_root,
         limit=limit,
         include_e2e_probe=include_e2e_probe,
+        include_readiness=include_readiness,
         registered_tools=registered_tools,
+        on_progress=on_progress,
     )
     is_json = fmt.strip().lower() == "json"
     content = (

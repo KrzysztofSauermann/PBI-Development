@@ -1184,6 +1184,88 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadActionLogsAndStats(), 220);
   });
+  let lastReadiness = null;
+
+  function renderReadinessHtml(res) {
+    const rows = (res.checks || []).map((c) => {
+      const badgeCls = c.status === 'ok' ? 'badge-teal' : (c.status === 'warn' ? 'badge-amber' : 'badge-slate');
+      const actionCell = c.action
+        ? `<div style="margin-top:0.2rem;font-size:0.8rem"><strong>Co zrobić:</strong> ${esc(c.action)}</div>`
+        : '';
+      return `
+        <tr>
+          <td style="white-space:nowrap">${c.step}/${c.total}</td>
+          <td><strong>${esc(c.title)}</strong></td>
+          <td><span class="badge ${badgeCls}">${esc(c.status.toUpperCase())}</span></td>
+          <td>${esc(c.summary)}${actionCell}</td>
+        </tr>
+      `;
+    }).join('');
+    const note = res.warn_count > 0
+      ? `<div class="notice warn">Wykryto <strong>${res.warn_count}</strong> zalecanych kroków (ostrzeżeń) — <strong>nie blokują one pracy</strong>, ale warto je wykonać dla pełnego komfortu w VS Code i Windows.</div>`
+      : '<div class="notice">Wszystkie sprawdzone wymagania środowiska są spełnione!</div>';
+    return `${note}<div class="table-wrap"><table><thead><tr><th>Krok</th><th>Wymaganie</th><th>Status</th><th>Wynik i rekomendacja</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  async function loadReadinessBanner() {
+    try {
+      const res = await api('/api/readiness?silent=1');
+      lastReadiness = res;
+      const banner = document.getElementById('readinessBanner');
+      if (!banner) return;
+      if (res.warn_count > 0) {
+        const titles = (res.warnings || []).slice(0, 3).map((w) => w.title).join(', ');
+        const extra = res.warn_count > 3 ? ` (+${res.warn_count - 3} więcej)` : '';
+        document.getElementById('readinessBannerText').innerHTML =
+          `<strong>Zalecane kroki konfiguracji (${res.warn_count} ostrzeżenia — nie blokują pracy):</strong> ${esc(titles)}${esc(extra)}`;
+        banner.hidden = false;
+        banner.style.display = 'flex';
+      } else {
+        banner.hidden = true;
+        banner.style.display = 'none';
+      }
+    } catch {
+      // Non-blocking background check
+    }
+  }
+
+  document.getElementById('btnShowReadinessDetails')?.addEventListener('click', () => {
+    if (!lastReadiness) return;
+    showLastRun(
+      `Wymagania środowiska (${lastReadiness.ok_count} OK · ${lastReadiness.warn_count} WARN · ${lastReadiness.info_count} INFO)`,
+      renderReadinessHtml(lastReadiness),
+    );
+  });
+  document.getElementById('btnDismissReadiness')?.addEventListener('click', () => {
+    const banner = document.getElementById('readinessBanner');
+    if (banner) {
+      banner.hidden = true;
+      banner.style.display = 'none';
+    }
+  });
+  document.getElementById('btnReadinessCheck')?.addEventListener('click', async (e) => {
+    setBusy(e.target, true, 'Sprawdzam 13 kroków...');
+    try {
+      const res = await api('/api/readiness');
+      lastReadiness = res;
+      switchTab('dashboard');
+      showLastRun(
+        `Wymagania środowiska (${res.ok_count} OK · ${res.warn_count} WARN · ${res.info_count} INFO)`,
+        renderReadinessHtml(res),
+      );
+      toast(
+        res.warn_count > 0
+          ? `Sprawdzono środowisko: ${res.ok_count} OK, ${res.warn_count} ostrzeżeń (nieblokujące)`
+          : `Środowisko gotowe (${res.ok_count} OK)`,
+        res.warn_count > 0 ? 'warn' : 'ok',
+      );
+    } catch (err) {
+      toast(err.message, 'err');
+    } finally {
+      setBusy(e.target, false);
+    }
+  });
+
   document.getElementById('btnReloadLogs').addEventListener('click', () => loadActionLogsAndStats());
   let lastDiagnosticText = '';
   document.getElementById('btnDiagnosticDump').addEventListener('click', async (e) => {
@@ -1302,7 +1384,7 @@
   document.getElementById('btnRefreshAll').addEventListener('click', () => refreshAll());
 
   async function refreshAll() {
-    await Promise.all([loadOverview(), loadFiles()]);
+    await Promise.all([loadOverview(), loadFiles(), loadReadinessBanner()]);
   }
 
   refreshAll().catch((err) => toast(`Błąd ładowania: ${err.message}`, 'err'));

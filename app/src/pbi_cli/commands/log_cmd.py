@@ -399,6 +399,14 @@ def log_dump(
     registered = collect_registered_tool_names(create_app())
     dest_opt = resolve_path(output, root) if output is not None else None
     fmt = "json" if json_output else "markdown"
+
+    if not stdout:
+        console.print("[bold]Generowanie zrzutu diagnostycznego (krok po kroku):[/bold]")
+
+    def _progress(msg: str) -> None:
+        if not stdout:
+            console.print(f"  [dim]•[/dim] {escape(msg)}", soft_wrap=True)
+
     dest, dump, content = write_diagnostic_dump(
         root,
         fmt=fmt,
@@ -406,6 +414,7 @@ def log_dump(
         limit=limit,
         include_e2e_probe=not no_e2e_probe,
         registered_tools=registered,
+        on_progress=_progress,
     )
 
     if stdout:
@@ -414,16 +423,36 @@ def log_dump(
 
     fails = len(dump.get("recent_failures") or [])
     acts = len(dump.get("recent_actions") or [])
+    readiness = dump.get("readiness") or {}
+    warns = readiness.get("warnings") or []
+
     console.print(
-        f"[green]Wygenerowano zrzut diagnostyczny ({fmt}):[/green] {dest}",
+        f"\n[green]Wygenerowano zrzut diagnostyczny ({fmt}):[/green] {dest}",
         soft_wrap=True,
     )
     console.print(
-        f"Zawiera: środowisko, opcjonalną sondę E2E, [cyan]{acts}[/cyan] ostatnich akcji i "
-        f"[red]{fails}[/red] błędów (bez haseł, tokenów, danych ani nazwy użytkownika)."
+        f"Zawiera: wymagania Windows ({readiness.get('ok_count', 0)} OK, "
+        f"[yellow]{len(warns)} ostrzeżeń[/yellow]), sondę E2E, [cyan]{acts}[/cyan] akcji i "
+        f"[red]{fails}[/red] błędów (zero haseł, tokenów, danych i nazwy użytkownika)."
     )
+    if warns:
+        console.print(
+            "\n[bold yellow]Zalecane kroki konfiguracji "
+            "(ostrzeżenia — nie blokują pracy):[/bold yellow]"
+        )
+        for w in warns:
+            console.print(
+                f"  [yellow]![/yellow] [bold]{escape(str(w['title']))}[/bold]: "
+                f"{escape(str(w['summary']))}",
+                soft_wrap=True,
+            )
+            if w.get("action"):
+                console.print(
+                    f"      [dim]↳ Jak naprawić: {escape(str(w['action']))}[/dim]",
+                    soft_wrap=True,
+                )
     console.print(
-        "[dim]Wskazówka (Windows PowerShell): "
+        "\n[dim]Wskazówka (Windows PowerShell): "
         "`pbi log dump --stdout | Set-Clipboard` kopiuje zrzut prosto do schowka, "
         "aby wkleić go do czatu.[/dim]",
         soft_wrap=True,

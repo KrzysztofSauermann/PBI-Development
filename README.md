@@ -268,7 +268,7 @@ W **Harmonogramie zadań Windows** (*Task Scheduler*) utwórz zadanie z akcją:
 
 | Komenda | Opis |
 | :--- | :--- |
-| `pbi doctor` | Sprawdza Pythona, `.env`, `SHAREPOINT_SYNC_DIR`, pluginy i zainstalowane dodatki. |
+| `pbi doctor [--json]` | Krok po kroku sprawdza 13 wymagań środowiska i Windows (`.venv`, **rozszerzenia VS Code**, ustawienia Copilota, `.githooks`, PowerShell ExecutionPolicy/LanguageMode, długie ścieżki Windows, zapis + SQLite, loopback `127.0.0.1`, `.env`/`SHAREPOINT_SYNC_DIR`, DPAPI, proxy i walidację YAML/`.pbip`) — brakujące kroki zgłasza jako **nieblokujące ostrzeżenia (`WARN`) z instrukcją jak naprawić**. |
 | `pbi list [pipelines\|recipes\|connectors\|transforms\|validators\|writers]` | Wyświetla wykryte pipeline'y, przepisy lub zarejestrowane komponenty. |
 | `pbi inspect <plik>` | Szybki podgląd CSV/XLSX/Parquet/SQLite (arkusze, tabele Excela/SQLite, typy, nulle, próbka). |
 | `pbi profile <plik>` | Generuje offline'owy raport jakości danych HTML (otwierany w przeglądarce / VS Code). |

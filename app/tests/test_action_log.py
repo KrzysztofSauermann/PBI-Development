@@ -339,7 +339,8 @@ def test_diagnostic_dump_redacts_secrets_emails_and_usernames_and_works_in_ui(
         ) as resp:
             assert "attachment" in (resp.headers.get("Content-Disposition") or "")
             dl = json.loads(resp.read().decode("utf-8"))
-        assert dl["dump_version"] == 1
+        assert dl["dump_version"] >= 2
+        assert dl["readiness"]["total"] == 13
 
         with urllib.request.urlopen(f"{base}/api/e2e/probe", timeout=5) as resp:
             probe = json.loads(resp.read().decode("utf-8"))
