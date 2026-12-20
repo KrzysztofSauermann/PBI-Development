@@ -32,7 +32,7 @@ Reply in **Polish** when the user writes in Polish; keep code, YAML keys, DAX/TM
    - **Existing report:** Match its current naming convention (language, prefixes/suffixes, casing, folders, formats).
    - **New report:** Scan `app/reports/` and ask which style to adopt with concrete examples (e.g. *"Czy przyjąć styl pisania miarek z raportu `<nazwa>`?"*).
 4. **Lessons learned → skill (major milestones only):** After completing a report or a **major** change, ask whether to save lessons learned into `.agents/skills/`. Do NOT ask after small routine edits.
-5. **Report PRD & Session Continuity (`PRD.md` + `CHANGELOG.md`):** On every report (`app/reports/<name>/`), read `PRD.md`, top of `CHANGELOG.md`, and any brief in `docs/` first. Gather missing requirements from the user into `PRD.md` (don't re-ask answered items), check off completed `[x]` items, and prepend a 3–5 bullet session summary to `CHANGELOG.md` after changes.
+5. **Living `PRD.md` & `CHANGELOG.md` (optional, never blocking):** If `app/reports/<name>/PRD.md` or `CHANGELOG.md` exists, read them first (don't re-ask answered items). Never block work demanding a full PRD upfront — proceed with the user's prompt, update `PRD.md` on the fly whenever requirements change mid-development, and prepend 3–5 bullets to `CHANGELOG.md` after changes.
 
 ## Mandatory Guardrails
 

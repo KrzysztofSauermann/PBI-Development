@@ -7,12 +7,11 @@ agent: 'agent'
 
 Continue working on `app/reports/<report-name>/` cleanly across sessions without losing decisions or re-asking answered questions.
 
-1. **Load session memory first:** Read `app/reports/<report-name>/PRD.md`, top entries of `app/reports/<report-name>/CHANGELOG.md`, and any new brief files in `app/reports/<report-name>/docs/`.
+1. **Load existing context (optional):** If `PRD.md`, `CHANGELOG.md`, or files in `docs/` exist under `app/reports/<report-name>/`, read them first (don't re-ask already answered items). Never block work if `PRD.md` is missing or partial.
 2. **Inspect current state compactly:** Run `pbi --actor github-copilot pbip inspect <report-name> --json` and `pbi --actor github-copilot pbip diff <report-name>`.
-3. **Collect ONLY missing requirements:**
-   - If the user provided new requirements in the prompt or `docs/`, merge them into `PRD.md`.
-   - If critical details are still missing (e.g., unclear KPI definition, visual UI/UX expectations for new pages, unconfirmed measure naming, missing source columns), ask concise, targeted questions and record the user's answers into `PRD.md` (marking resolved questions `[x]`).
-   - Do NOT re-ask visual style or measure naming conventions already documented in `PRD.md`.
+3. **Adapt to changing requirements on the fly:**
+   - Work directly from the user's prompt (requirements change mid-development — update/create `PRD.md` asynchronously as decisions emerge rather than demanding a complete spec upfront).
+   - Ask concise clarifying questions ONLY when genuinely blocked (e.g. ambiguous KPI formula, unconfirmed UI/UX style on a new page, or missing source data).
 4. **Execute strictly to the goal:** Implement only the requested changes (no unrequested extras). Respect existing `lineageTag`s, avoid duplicate measures, and keep measure count minimal.
 5. **Verify & record session handoff:**
    - Run `pbi --actor github-copilot pbip diff <report-name> --strict` and `pbi --actor github-copilot flow run local-ci`.
