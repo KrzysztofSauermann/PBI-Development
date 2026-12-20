@@ -1,13 +1,9 @@
 ---
 name: pbi-cli-workflows
 description: >-
-  Complete operational runbook for agents using and extending the `pbi` CLI in
-  this repository: inspecting/profiling files, scaffolding reports and recipes,
-  transforming external Excel/CSV files, joining multi-source files, managing
-  local SQLite staging databases, diffing outputs, SharePoint local sync,
-  generating VS Code YAML schemas, and adding plugins in `extensions/`. Use
-  whenever the user asks to run `pbi`, use any CLI command, create a recipe or
-  report pipeline, extend `pbi_cli`, or troubleshoot a run.
+  Runbook for `pbi` CLI commands, YAML report pipelines, `app/recipes/`,
+  `pbi transform`, `pbi diff`, `pbi schema`, and plugins in `app/extensions/`.
+  Use when running, authoring, or extending `pbi` CLI pipelines/recipes.
 ---
 
 # `pbi` CLI — Complete Agent Runbook

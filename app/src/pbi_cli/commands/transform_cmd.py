@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Annotated
 
@@ -18,7 +17,7 @@ from pbi_cli.config import (
     resolve_recipe_path,
 )
 from pbi_cli.context import PbiCliError
-from pbi_cli.reporting import print_generated_files
+from pbi_cli.reporting import dump_json, print_generated_files
 from pbi_cli.runner import run_pipeline
 
 console = Console()
@@ -118,7 +117,7 @@ def transform_file(
     )
 
     if json_output:
-        typer.echo(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
+        typer.echo(dump_json(result.model_dump()))
         if result.status == "failed":
             raise typer.Exit(code=1)
         return

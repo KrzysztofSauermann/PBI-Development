@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import os
 from collections.abc import Iterable
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +13,38 @@ from rich.console import Console
 from rich.markup import escape
 
 _GLOB_CHARS = set("*?[")
+_COMPACT_OUTPUT_OVERRIDE: ContextVar[bool | None] = ContextVar(
+    "pbi_compact_output_override", default=None
+)
+
+
+def set_compact_output_override(compact: bool | None) -> None:
+    """Set per-invocation compact JSON override (e.g. from `--compact`)."""
+    _COMPACT_OUTPUT_OVERRIDE.set(compact)
+
+
+def is_compact_output() -> bool:
+    """Return True when CLI JSON should be minified (explicit flag, env, or AI agent actor)."""
+    override = _COMPACT_OUTPUT_OVERRIDE.get()
+    if override is not None:
+        return override
+    env_val = os.environ.get("PBI_COMPACT", "").strip().lower()
+    if env_val in {"1", "true", "yes"}:
+        return True
+    if env_val in {"0", "false", "no"}:
+        return False
+    from pbi_cli.action_log import detect_actor
+
+    actor, _ = detect_actor(surface="cli")
+    return actor == "agent"
+
+
+def dump_json(payload: Any, *, compact: bool | None = None) -> str:
+    """Serialize JSON compactly for AI agents (~30% fewer tokens) or indented for humans."""
+    use_compact = is_compact_output() if compact is None else compact
+    if use_compact:
+        return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(payload, indent=2, ensure_ascii=False)
 
 
 def format_missing_input_message(

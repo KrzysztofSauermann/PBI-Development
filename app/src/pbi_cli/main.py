@@ -31,6 +31,7 @@ from pbi_cli.commands.ui_cmd import launch_ui
 from pbi_cli.commands.validate_cmd import validate
 from pbi_cli.config import find_project_root
 from pbi_cli.registry import discover_plugins
+from pbi_cli.reporting import set_compact_output_override
 
 _SKIP_SELF_LOG_TOOLS = frozenset(
     {"pbi.log.tail", "pbi.log.stats", "pbi.log.clear", "pbi.log.dump", "pbi.pbip.hook"}
@@ -115,9 +116,20 @@ def create_app() -> typer.Typer:
                 ),
             ),
         ] = None,
+        compact: Annotated[
+            bool | None,
+            typer.Option(
+                "--compact/--pretty",
+                help=(
+                    "Force compact minified JSON (saves ~30% AI tokens) or indented JSON. "
+                    "Defaults to compact automatically for AI agent actors."
+                ),
+            ),
+        ] = None,
     ) -> None:
         """Power BI development toolkit."""
         set_cli_actor_override(actor)
+        set_compact_output_override(compact)
 
     app.command("doctor")(doctor)
     app.command("list")(list_items)

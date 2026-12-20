@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from typing import Annotated
 
@@ -25,6 +24,7 @@ from pbi_cli.registry import (
     WRITERS,
     discover_plugins,
 )
+from pbi_cli.reporting import dump_json
 
 console = Console()
 
@@ -124,7 +124,7 @@ def doctor(
 
     if json_output:
         typer.echo(
-            json.dumps(
+            dump_json(
                 {
                     "version": __version__,
                     "python": sys.version.split()[0],
@@ -134,9 +134,7 @@ def doctor(
                     "plugin_errors": list(PLUGIN_ERRORS),
                     "readiness": readiness,
                     "optional_extras": extras_rows,
-                },
-                indent=2,
-                ensure_ascii=False,
+                }
             )
         )
         return

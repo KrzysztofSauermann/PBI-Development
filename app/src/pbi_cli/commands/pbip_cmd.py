@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from typing import Annotated
@@ -28,7 +27,7 @@ from pbi_cli.pbip_audit import (
     discover_pbip_reports,
     handle_copilot_hook,
 )
-from pbi_cli.reporting import format_missing_input_message, print_generated_files
+from pbi_cli.reporting import dump_json, format_missing_input_message, print_generated_files
 
 console = Console()
 pbip_app = typer.Typer(
@@ -72,6 +71,12 @@ def pbip_init(
 @pbip_app.command("inspect")
 def pbip_inspect(
     target: Annotated[str, typer.Argument(help="Report name or path to `.pbip` file/folder.")],
+    json_output: Annotated[
+        bool,
+        typer.Option(
+            "--json", help="Emit compact JSON (recommended for AI agents to save tokens)."
+        ),
+    ] = False,
 ) -> None:
     """Inspect semantic model tables, measures, parameters, relationships, and PBIR pages."""
     root = find_project_root()
@@ -79,8 +84,15 @@ def pbip_inspect(
         pbip_dir = resolve_pbip_dir(target, root)
         info = inspect_pbip(pbip_dir)
     except (PbiCliError, Exception) as exc:
-        console.print(f"[red]{escape(str(exc))}[/red]", soft_wrap=True)
+        if json_output:
+            typer.echo(dump_json({"error": str(exc)}))
+        else:
+            console.print(f"[red]{escape(str(exc))}[/red]", soft_wrap=True)
         raise typer.Exit(code=1) from exc
+
+    if json_output:
+        typer.echo(dump_json(info))
+        return
 
     console.print(f"[bold]PBIP:[/bold] {info['pbip_file']}", soft_wrap=True)
     console.print(f"Model:  {info['semantic_model_dir']}", soft_wrap=True)
@@ -290,7 +302,7 @@ def pbip_diff(
 
     if json_output:
         payload = reports[0] if (len(reports) == 1 and not all_reports and target) else reports
-        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(payload))
         if strict and any_error:
             raise typer.Exit(code=1)
         return

@@ -24,5 +24,17 @@
   "sqltools.useNodeRuntime": true,
   "chat.useAgentSkills": true,
   "chat.useAgentsMdFile": true,
-  "github.copilot.chat.codeGeneration.useInstructionFiles": true
+  "github.copilot.chat.codeGeneration.useInstructionFiles": true,
+  "search.exclude": {
+    "docs/index.html": true,
+    "app/schemas/pipeline.schema.json": true,
+    "skills-lock.json": true,
+    "data/01_raw/**": true,
+    "data/02_staging/**": true,
+    "data/03_curated/**": true,
+    "logs/**": true,
+    ".venv/**": true,
+    "**/__pycache__/**": true,
+    "**/*.pbix": true
+  }
 }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Annotated
 
@@ -23,6 +22,7 @@ from pbi_cli.config import find_project_root, load_settings
 from pbi_cli.context import RunContext
 from pbi_cli.diagnostics import write_diagnostic_dump
 from pbi_cli.io_utils import resolve_path
+from pbi_cli.reporting import dump_json
 from pbi_cli.writers.builtin import write_csv, write_xlsx
 
 console = Console()
@@ -78,7 +78,7 @@ def log_tail(
     )
 
     if json_output:
-        typer.echo(json.dumps(events, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(events))
         return
 
     if not events:
@@ -233,7 +233,7 @@ def log_stats(
             )
 
     if json_output:
-        typer.echo(json.dumps(stats, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(stats))
         return
 
     since_txt = str(stats.get("tracking_since_utc") or "")[:10]

@@ -1,13 +1,9 @@
 ---
 name: excel-data-prep
 description: >-
-  Cleaning, parsing, and exporting messy Excel workbooks (.xlsx, .xlsm) and CSV
-  files for Power BI using Python (openpyxl, Polars, xlsxwriter) and the `pbi`
-  CLI. Covers named Excel Tables, merged cells, multi-row/crosstab headers,
-  Polish locale numbers/dates, leading zeros, combining sheets/files, and
-  formatted Excel exports. Use whenever the user asks about Excel, arkusze,
-  CSV, scalone komórki, tabela przestawna, unpivot, polskie znaki, przecinek
-  dziesiętny, or `pbi inspect`.
+  Clean and parse messy Excel (.xlsx/.xlsm) and CSV files for Power BI (merged
+  cells, crosstabs, Polish locale numbers/dates, leading zeros, unpivot, named
+  Excel Tables, `pbi inspect`). Use for Polish Excel/CSV prep tasks.
 ---
 
 # Excel & CSV Data Preparation

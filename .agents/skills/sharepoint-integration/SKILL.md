@@ -1,12 +1,9 @@
 ---
 name: sharepoint-integration
 description: >-
-  Integrating SharePoint Online document libraries and lists with Python,
-  Microsoft Graph API, and Power BI. Covers Entra ID authentication options,
-  least-privilege Sites.Selected permissions, synced folders, pagination,
-  throttling, folder layout, and Power Query performance. Use whenever the user
-  asks about SharePoint, OneDrive, biblioteki dokumentów, listy SharePoint,
-  Graph API, Entra ID, pobieranie plików z SharePoint, or `pbi sharepoint`.
+  SharePoint Online & Teams file access via OneDrive `local_sync`, `pbi auth`
+  (Windows DPAPI), `pbi sharepoint`, Graph API, or Power Query. Use for
+  SharePoint/OneDrive/Teams data integration.
 ---
 
 # SharePoint Online Integration

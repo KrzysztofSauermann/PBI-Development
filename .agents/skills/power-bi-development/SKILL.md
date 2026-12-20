@@ -1,11 +1,9 @@
 ---
 name: power-bi-development
 description: >-
-  Best practices for Power BI semantic modeling, DAX measures, Power Query M,
-  PBIP/TMDL/PBIR Git workflows, VertiPaq performance, and connecting reports to
-  curated Parquet/CSV/Excel/SQL datasets. Use whenever the user asks about
-  Power BI, raporty, DAX, miary, model danych, star schema, Power Query, M code,
-  PBIP, TMDL, PBIX, odświeżanie, or semantic model optimization.
+  Repo-specific Power BI `.pbip` (TMDL + PBIR) workflow, Power Query M
+  partitions, `pDataRoot`, swapping sources/filters, and `.pbix` delivery. Use
+  for local `.pbip`/M edits (use specialized PBI skills for DAX tuning/audits).
 ---
 
 # Power BI Development

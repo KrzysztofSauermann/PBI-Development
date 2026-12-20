@@ -1,12 +1,9 @@
 ---
 name: python-data-engineering
 description: >-
-  Reproducible Python ETL and data manipulation for Power BI using Polars,
-  DuckDB, SQLAlchemy/SQLite, and pytest. Covers strict typing, lazy scanning,
-  atomic writes, data quality validation, parameterized SQL, multi-source joins,
-  and idempotent pipelines. Use whenever the user asks about Python ETL, Polars,
-  Pandas, DuckDB, czyszczenie danych, walidacja danych, SQL z Pythona, Parquet,
-  schema drift, or writing custom pipeline transforms.
+  Python ETL for Power BI using Polars, SQLAlchemy/SQLite, DuckDB, and pytest:
+  typed transforms, lazy scans, atomic writes, parameterized SQL, and schema
+  validation. Use when writing Python ETL or `transforms.py` hooks.
 ---
 
 # Python Data Engineering for BI

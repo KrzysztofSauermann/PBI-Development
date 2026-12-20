@@ -1,12 +1,9 @@
 ---
 name: power-automate-flows
 description: >-
-  Guidance for designing, hardening, and operating Power Automate cloud flows
-  for Power BI automation: SharePoint file triggers, email attachment archiving,
-  dataset refreshes, invoking external Python/CI pipelines, Try/Catch error
-  handling, and ALM solutions. Use whenever the user asks about Power Automate,
-  flow, automatyzacja, trigger, odświeżanie datasetu, załączniki z maila,
-  webhook, Teams alert, or scheduling BI workflows in Microsoft 365.
+  Power Automate cloud flows for BI: SharePoint/email triggers, Power BI
+  dataset refresh, webhooks, Teams alerts, Try/Catch error handling, and ALM.
+  Use only for Microsoft 365 Power Automate workflows.
 ---
 
 # Power Automate Flows for BI

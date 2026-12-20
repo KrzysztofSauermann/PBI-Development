@@ -1,14 +1,9 @@
 ---
 name: git-and-workspace-ops
 description: >-
-  Operational guide for navigating this BI workspace infrastructure (locked-down
-  Windows workstation, VS Code, local SQLite, PostgreSQL, SharePoint/Teams via
-  OneDrive sync or DPAPI auth, local CI/CD `pbi flow`) and managing Git both
-  locally and with cloud remotes (GitHub, Azure DevOps, GitLab), including safe
-  handling of binary `.pbix`/`.xlsx` files, pre-commit hooks, branches, and tags.
-  Use whenever the user asks about Git, commit, branch, push, pull, merge,
-  conflict, remote repo, GitHub, Azure DevOps, infrastructure layout, local
-  CI/CD (`pbi flow`), pre-commit hooks, or workspace setup.
+  Workspace infrastructure (Windows, VS Code, local CI `pbi flow`) and Git ops
+  (commits, branches, remotes, `.pbix`/`.xlsx` handling, `.githooks`). Use for
+  Git, local CI/CD, or workspace setup tasks.
 ---
 
 # Infrastructure Navigation, Local CI/CD & Git Operations

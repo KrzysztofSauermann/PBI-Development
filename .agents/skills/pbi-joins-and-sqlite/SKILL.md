@@ -1,14 +1,9 @@
 ---
 name: pbi-joins-and-sqlite
 description: >-
-  Complete operational runbook for agents using `pbi join`, declarative YAML
-  `join`/`lookup`/`replace_when`/`quarantine`, and the local file-based SQLite
-  warehouse (`pbi db import|query|export|tables|drop`). Use whenever the user
-  asks to join two files (Excel + CSV, Excel + SQLite, CSV + PostgreSQL), do
-  left/right/inner/full/semi/anti/cross joins, pick/rename columns from two
-  sources, remap IDs, import files into SQLite, run SQL over local files, or
-  export SQLite tables to Excel/CSV (or a single multi-sheet workbook) for
-  Power BI without installing a local database server.
+  Runbook for `pbi join` (left/right/inner/full/semi/anti/cross across
+  Excel/CSV/SQLite/Postgres), YAML `join`/`lookup`/`quarantine`, and local
+  SQLite (`pbi db import|query|export`). Use for multi-source joins or SQLite.
 ---
 
 # Joining Multi-Source Files & Local SQLite Warehouse (`pbi join`, `pbi db`)

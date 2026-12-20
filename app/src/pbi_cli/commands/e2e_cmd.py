@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Annotated
 
@@ -23,7 +22,7 @@ from pbi_cli.e2e import (
     run_ui_e2e,
     scaffold_e2e_tests,
 )
-from pbi_cli.reporting import print_generated_files
+from pbi_cli.reporting import dump_json, print_generated_files
 
 console = Console()
 e2e_app = typer.Typer(
@@ -101,7 +100,7 @@ def e2e_probe(
     )
 
     if json_output:
-        typer.echo(json.dumps(info, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(info))
         return
 
     console.print(
@@ -213,7 +212,7 @@ def e2e_launch(
     )
 
     if json_output:
-        typer.echo(json.dumps(res, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(res))
         return
 
     if res["status"] == "skipped":
@@ -284,7 +283,7 @@ def e2e_dax(
     )
 
     if json_output:
-        typer.echo(json.dumps(res, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(res))
     elif res["status"] == "skipped":
         console.print(
             f"[yellow][SKIPPED — tryb nieblokujący][/yellow] {escape(str(res['reason']))}",
@@ -387,7 +386,7 @@ def e2e_ui(
     )
 
     if json_output:
-        typer.echo(json.dumps(res, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(res))
     elif res["status"] == "skipped":
         console.print(
             f"[yellow][SKIPPED — tryb nieblokujący ({escape(res['mode'])})][/yellow] "
@@ -447,7 +446,7 @@ def e2e_checklist(
     )
 
     if json_output:
-        typer.echo(json.dumps(checklist, indent=2, ensure_ascii=False))
+        typer.echo(dump_json(checklist))
         return
 
     _print_checklist(checklist)
