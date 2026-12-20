@@ -32,6 +32,7 @@ Reply in **Polish** when the user writes in Polish; keep code, YAML keys, DAX/TM
    - **Existing report:** Match its current naming convention (language, prefixes/suffixes, casing, folders, formats).
    - **New report:** Scan `app/reports/` and ask which style to adopt with concrete examples (e.g. *"Czy przyjąć styl pisania miarek z raportu `<nazwa>`?"*).
 4. **Lessons learned → skill (major milestones only):** After completing a report or a **major** change, ask whether to save lessons learned into `.agents/skills/`. Do NOT ask after small routine edits.
+5. **Report PRD & Session Continuity (`PRD.md` + `CHANGELOG.md`):** On every report (`app/reports/<name>/`), read `PRD.md`, top of `CHANGELOG.md`, and any brief in `docs/` first. Gather missing requirements from the user into `PRD.md` (don't re-ask answered items), check off completed `[x]` items, and prepend a 3–5 bullet session summary to `CHANGELOG.md` after changes.
 
 ## Mandatory Guardrails
 
@@ -45,7 +46,7 @@ Reply in **Polish** when the user writes in Polish; keep code, YAML keys, DAX/TM
 ## Quick CLI Reference
 
 - Offline run: `pbi run --all --skip-missing` | Validate & CI: `pbi flow run local-ci`
-- Reports: `pbi init <name>` | Adopt existing: `pbi init <name> --from <path.pbip|.pbix>`
+- Reports: `pbi init <name> [--from <path>] [--prd <file>] [--requirements "..."]`
 - PBIP: `pbi pbip inspect <r> --json` · `validate` · `diff` · `add-table` · `set-param`
 - Data: `pbi inspect <f> --json` · `transform <f> --recipe <r> --json` · `join` · `db import|query|export`
 - Diagnostics & UI: `pbi ui` · `pbi doctor` · `pbi log tail|stats|dump` · optional `pbi e2e probe|dax|ui|checklist` (non-blocking)

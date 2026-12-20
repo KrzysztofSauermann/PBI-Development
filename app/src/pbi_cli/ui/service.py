@@ -52,6 +52,7 @@ from pbi_cli.pbip import (
 )
 from pbi_cli.pbip_adopt import adopt_existing_report
 from pbi_cli.registry import discover_plugins
+from pbi_cli.report_docs import attach_requirement_doc, scaffold_report_docs
 from pbi_cli.runner import run_pipeline
 from pbi_cli.transforms.builtin import _slugify_column
 from pbi_cli.transforms.builtin import clean_columns as clean_columns_fn
@@ -923,6 +924,7 @@ class PbiUiService:
         source_type: str = "local_file",
         with_pbip: bool = True,
         from_existing: str | None = None,
+        requirements_text: str | None = None,
     ) -> dict[str, Any]:
         clean_name = name.strip().lower()
         if not _NAME_RE.fullmatch(clean_name):
@@ -946,6 +948,7 @@ class PbiUiService:
                 pipeline_template=_PIPELINE_TEMPLATES[source_type],
                 transforms_template=_TRANSFORMS_TEMPLATE,
                 source_type=source_type,
+                requirements_text=requirements_text,
             )
             return {
                 "kind": "adopted",
@@ -959,6 +962,8 @@ class PbiUiService:
                 "pbix_file": _rel_str(Path(adopted["pbix_file"]), self.project_root)
                 if adopted["pbix_file"]
                 else "",
+                "prd_file": _rel_str(Path(adopted["prd_file"]), self.project_root),
+                "changelog_file": _rel_str(Path(adopted["changelog_file"]), self.project_root),
                 "tmdl_ready": adopted["tmdl_ready"],
                 "pbir_ready": adopted["pbir_ready"],
                 "pbip_meta": adopted.get("pbip_meta"),
@@ -1016,6 +1021,12 @@ class PbiUiService:
         (report_dir / "README.md").write_text(
             _README_TEMPLATE.format(name=clean_name), encoding="utf-8"
         )
+        docs_info = scaffold_report_docs(
+            report_dir,
+            name=clean_name,
+            mode="new",
+            requirements_text=requirements_text,
+        )
         if source_type == "database":
             (report_dir / "pipelines" / "sql" / "main.sql").write_text(
                 "-- Parameterized PostgreSQL SELECT query (use :param_name syntax)\n"
@@ -1029,6 +1040,57 @@ class PbiUiService:
             "report_dir": _rel_str(report_dir, self.project_root),
             "raw_dir": _rel_str(raw_drop_dir, self.project_root),
             "pbip_file": pbip_rel,
+            "prd_file": _rel_str(Path(docs_info["prd_file"]), self.project_root),
+            "changelog_file": _rel_str(Path(docs_info["changelog_file"]), self.project_root),
+        }
+
+    def attach_report_requirement(
+        self,
+        *,
+        name: str,
+        filename: str,
+        payload: bytes,
+        requirements_text: str | None = None,
+    ) -> dict[str, Any]:
+        clean_name = name.strip().lower()
+        if not _NAME_RE.fullmatch(clean_name):
+            raise ConfigError("Nieprawidłowa nazwa raportu.")
+        report_dir = resolve_app_subdir(self.project_root, "reports") / clean_name
+        if not report_dir.is_dir():
+            raise ConfigError(f"Nie znaleziono raportu '{clean_name}' w app/reports/.")
+        saved, extracted = attach_requirement_doc(report_dir, filename=filename, payload=payload)
+        prd_path = report_dir / "PRD.md"
+        if not prd_path.exists():
+            scaffold_report_docs(
+                report_dir,
+                name=clean_name,
+                requirements_text=requirements_text,
+                prd_file=saved,
+            )
+        else:
+            existing = prd_path.read_text(encoding="utf-8", errors="replace")
+            additions: list[str] = []
+            link_line = f"- **Załączony plik:** [`docs/{saved.name}`](docs/{saved.name})"
+            if link_line not in existing:
+                additions.append(link_line)
+            if requirements_text and requirements_text.strip():
+                additions.append(requirements_text.strip())
+            if extracted and extracted.strip():
+                additions.append(f"### Treść `{saved.name}`\n\n{extracted.strip()[:8000]}")
+            if additions:
+                header = (
+                    "\n\n## Załączone wymagania\n\n"
+                    if "## 6. Wymagania wejściowe" not in existing
+                    else "\n\n"
+                )
+                prd_path.write_text(
+                    existing.rstrip() + header + "\n\n".join(additions) + "\n",
+                    encoding="utf-8",
+                )
+        return {
+            "report": clean_name,
+            "saved_path": _rel_str(saved, self.project_root),
+            "prd_file": _rel_str(prd_path, self.project_root),
         }
 
     def adopt_uploaded_pbix(
@@ -1038,6 +1100,7 @@ class PbiUiService:
         filename: str,
         payload: bytes,
         source_type: str = "local_file",
+        requirements_text: str | None = None,
     ) -> dict[str, Any]:
         clean_name = name.strip().lower()
         if not _NAME_RE.fullmatch(clean_name):
@@ -1066,6 +1129,7 @@ class PbiUiService:
                 kind="report",
                 source_type=source_type,
                 from_existing=str(tmp_pbix),
+                requirements_text=requirements_text,
             )
         finally:
             tmp_pbix.unlink(missing_ok=True)

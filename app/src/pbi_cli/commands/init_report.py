@@ -15,6 +15,7 @@ from pbi_cli.config import find_project_root, resolve_app_subdir
 from pbi_cli.context import PbiCliError
 from pbi_cli.pbip import scaffold_pbip
 from pbi_cli.pbip_adopt import adopt_existing_report
+from pbi_cli.report_docs import scaffold_report_docs
 
 console = Console()
 
@@ -289,6 +290,24 @@ def init_report(
             ),
         ),
     ] = None,
+    prd: Annotated[
+        Path | None,
+        typer.Option(
+            "--prd",
+            help=(
+                "Optional requirements file (.md, .txt, .pdf, .docx, .xlsx, .png) copied into "
+                "`app/reports/<name>/docs/` and linked/embedded in `PRD.md`."
+            ),
+        ),
+    ] = None,
+    requirements: Annotated[
+        str | None,
+        typer.Option(
+            "--requirements",
+            "-r",
+            help="Optional initial requirements text written directly into `PRD.md`.",
+        ),
+    ] = None,
     force: Annotated[bool, typer.Option(help="Overwrite existing files if target exists.")] = False,
 ) -> None:
     """Scaffold a new report (`reports/<name>/`), adopt an existing `.pbip`/`.pbix`, or recipe."""
@@ -327,6 +346,19 @@ def init_report(
         )
         raise typer.Exit(code=1)
 
+    prd_resolved: Path | None = None
+    if prd is not None:
+        cand = (
+            prd.expanduser().resolve()
+            if prd.expanduser().is_absolute()
+            else (Path.cwd() / prd).resolve()
+        )
+        if not cand.exists():
+            alt_prd = (root / prd).resolve()
+            if alt_prd.exists():
+                cand = alt_prd
+        prd_resolved = cand
+
     if from_existing is not None:
         src_resolved = (
             from_existing.expanduser().resolve()
@@ -345,6 +377,8 @@ def init_report(
                 pipeline_template=_PIPELINE_TEMPLATES[source_type],
                 transforms_template=_TRANSFORMS_TEMPLATE,
                 source_type=source_type,
+                requirements_text=requirements,
+                prd_file=prd_resolved,
                 force=force,
             )
         except PbiCliError as exc:
@@ -366,6 +400,12 @@ def init_report(
             soft_wrap=True,
         )
         console.print(f"  • Folder na surowe pliki: {adopted['raw_dir']}", soft_wrap=True)
+        console.print(
+            f"  • Wymagania i historia sesji: {adopted['prd_file']} · {adopted['changelog_file']}",
+            soft_wrap=True,
+        )
+        if adopted.get("attached_doc"):
+            console.print(f"  • Załączony plik wymagań: {adopted['attached_doc']}", soft_wrap=True)
         if adopted["pbip_file"]:
             console.print(
                 "  • Projekt `.pbip` (zachowano oryginalne lineageTag): "
@@ -450,6 +490,18 @@ def init_report(
         _TRANSFORMS_TEMPLATE.format(name=name), encoding="utf-8"
     )
     (report_dir / "README.md").write_text(_README_TEMPLATE.format(name=name), encoding="utf-8")
+    try:
+        docs_info = scaffold_report_docs(
+            report_dir,
+            name=name,
+            mode="new",
+            requirements_text=requirements,
+            prd_file=prd_resolved,
+            force=force,
+        )
+    except PbiCliError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]", soft_wrap=True)
+        raise typer.Exit(code=1) from exc
 
     if source_type == "database":
         (report_dir / "pipelines" / "sql" / "main.sql").write_text(
@@ -460,6 +512,13 @@ def init_report(
 
     console.print(f"[green]Utworzono nowy raport:[/green] {report_dir}", soft_wrap=True)
     console.print(f"  • Folder na surowe pliki wejściowe: {raw_drop_dir}", soft_wrap=True)
+    console.print(
+        f"  • Wymagania (PRD) i historia zmian: {docs_info['prd_file']} · "
+        f"{docs_info['changelog_file']}",
+        soft_wrap=True,
+    )
+    if docs_info.get("attached_doc"):
+        console.print(f"  • Załączony plik wymagań: {docs_info['attached_doc']}", soft_wrap=True)
     if pbip_file:
         console.print(f"  • Projekt Power BI dla agentów (TMDL+PBIR): {pbip_file}", soft_wrap=True)
     console.print(

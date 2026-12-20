@@ -483,6 +483,7 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                 rep_name = q("name", "")
                 filename = unquote(q("filename", ""))
                 src_type = q("source_type", "local_file")
+                req_txt = unquote(q("requirements", "")).strip() or None
                 with track_action(
                     root,
                     tool="pbi.init",
@@ -499,10 +500,31 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                         filename=filename,
                         payload=payload,
                         source_type=src_type,
+                        requirements_text=req_txt,
                     )
                     record_action_detail(
                         summary=f"Adopted existing .pbix report '{rep_name}'",
                         outputs=[res["pbix_file"]] if res.get("pbix_file") else [],
+                    )
+                self._send_json(res, HTTPStatus.CREATED)
+                return
+
+            if path == "/api/report-doc":
+                payload = self._read_body(max_bytes=25 * 1024 * 1024)
+                rep_name = q("name", "")
+                filename = unquote(q("filename", ""))
+                with track_action(
+                    root,
+                    tool="pbi.upload",
+                    surface="ui",
+                    args={"target": "report_prd", "report": rep_name, "filename": filename},
+                ):
+                    res = svc.attach_report_requirement(
+                        name=rep_name, filename=filename, payload=payload
+                    )
+                    record_action_detail(
+                        summary=f"Attached requirements doc '{filename}' to report '{rep_name}'",
+                        outputs=[res["saved_path"], res["prd_file"]],
                     )
                 self._send_json(res, HTTPStatus.CREATED)
                 return
@@ -633,6 +655,7 @@ class _PbiUiRequestHandler(BaseHTTPRequestHandler):
                     "source_type": str(body.get("source_type") or "local_file"),
                     "with_pbip": bool(body.get("with_pbip", True)),
                     "from_existing": str(body.get("from_existing") or "").strip() or None,
+                    "requirements_text": str(body.get("requirements_text") or "").strip() or None,
                 }
                 with track_action(root, tool="pbi.init", surface="ui", args=args):
                     res = svc.create_report_or_recipe(**args)

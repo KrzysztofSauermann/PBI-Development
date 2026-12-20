@@ -377,6 +377,14 @@
                 <input type="checkbox" id="initWithPbip" checked>
                 <span>Utwórz szkielet projektu <code>.pbip</code> (TMDL + PBIR) do pracy z GitHub Copilot</span>
               </label>
+              <label class="field" id="initReqWrap">
+                <span>Wstępne wymagania biznesowe / KPI (opcjonalnie → zapisze się w <code>PRD.md</code>)</span>
+                <textarea id="initRequirements" rows="3" placeholder="np. Raport dla HR: liczba osób B2B, koszty miesięczne wg działu, porównanie r/r..."></textarea>
+              </label>
+              <label class="field" id="initPrdFileWrap">
+                <span>Załącz plik z wymaganiami / briefem (opcjonalnie: <code>.md</code>, <code>.txt</code>, <code>.docx</code>, <code>.pdf</code>, <code>.png</code>)</span>
+                <input type="file" id="initPrdFile" accept=".md,.txt,.pdf,.docx,.doc,.pptx,.xlsx,.csv,.png,.jpg,.jpeg,.webp">
+              </label>
               <div class="btn-row">
                 <button type="submit" class="btn btn-primary">Utwórz nowy szkielet</button>
               </div>
@@ -402,6 +410,14 @@
               <label class="field">
                 <span>LUB wybierz lokalny plik <code>.pbix</code> do przesłania jako kopia bazowa</span>
                 <input type="file" id="adoptPbixFile" accept=".pbix">
+              </label>
+              <label class="field">
+                <span>Wymagane zmiany / brief do <code>PRD.md</code> (opcjonalnie)</span>
+                <textarea id="adoptRequirements" rows="2" placeholder="np. Dodać nową stronę z marżą per klient oraz filtr działu..."></textarea>
+              </label>
+              <label class="field">
+                <span>Załącz plik z wymaganiami zmian (opcjonalnie: <code>.md</code>, <code>.txt</code>, <code>.docx</code>, <code>.pdf</code>, <code>.png</code>)</span>
+                <input type="file" id="adoptPrdFile" accept=".md,.txt,.pdf,.docx,.doc,.pptx,.xlsx,.csv,.png,.jpg,.jpeg,.webp">
               </label>
               <div class="btn-row">
                 <button type="submit" class="btn btn-amber">Zaadoptuj raport do projektu</button>

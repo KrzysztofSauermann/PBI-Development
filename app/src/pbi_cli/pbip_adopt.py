@@ -11,6 +11,7 @@ from typing import Any
 from pbi_cli.config import resolve_app_subdir
 from pbi_cli.context import ConfigError
 from pbi_cli.pbip import _find_pbip_parts, inspect_pbip, validate_pbip
+from pbi_cli.report_docs import scaffold_report_docs
 
 
 def _ignore_pbi_cache(directory: str, names: list[str]) -> set[str]:
@@ -242,6 +243,10 @@ def adopt_existing_report(
     pipeline_template: str,
     transforms_template: str,
     source_type: str = "local_file",
+    requirements_text: str | None = None,
+    prd_file: Path | None = None,
+    prd_filename: str | None = None,
+    prd_bytes: bytes | None = None,
     force: bool = False,
 ) -> dict[str, Any]:
     """Import an existing `.pbip` folder/file or `.pbix` file into `app/reports/<name>/`."""
@@ -294,6 +299,18 @@ def adopt_existing_report(
             pbix_meta=pbix_meta,
         )
         (report_dir / "README.md").write_text(readme, encoding="utf-8")
+        docs_info = scaffold_report_docs(
+            report_dir,
+            name=name,
+            mode="pbix",
+            source_label=src.name,
+            requirements_text=requirements_text,
+            prd_file=prd_file,
+            prd_filename=prd_filename,
+            prd_bytes=prd_bytes,
+            pbix_meta=pbix_meta,
+            force=force,
+        )
         return {
             "mode": "pbix",
             "name": name,
@@ -301,6 +318,9 @@ def adopt_existing_report(
             "raw_dir": str(raw_drop_dir),
             "pbix_file": str(dest_pbix),
             "pbip_file": "",
+            "prd_file": docs_info["prd_file"],
+            "changelog_file": docs_info["changelog_file"],
+            "attached_doc": docs_info["attached_doc"],
             "tmdl_ready": False,
             "pbir_ready": False,
             "pbix_meta": pbix_meta,
@@ -361,6 +381,18 @@ def adopt_existing_report(
         format_info=fmt_info,
     )
     (report_dir / "README.md").write_text(readme, encoding="utf-8")
+    docs_info = scaffold_report_docs(
+        report_dir,
+        name=name,
+        mode="pbip",
+        source_label=str(src_pbip_file.name),
+        requirements_text=requirements_text,
+        prd_file=prd_file,
+        prd_filename=prd_filename,
+        prd_bytes=prd_bytes,
+        pbip_meta=pbip_meta,
+        force=force,
+    )
 
     return {
         "mode": "pbip",
@@ -369,6 +401,9 @@ def adopt_existing_report(
         "raw_dir": str(raw_drop_dir),
         "pbip_file": str(fmt_info["pbip_file"]),
         "pbix_file": "",
+        "prd_file": docs_info["prd_file"],
+        "changelog_file": docs_info["changelog_file"],
+        "attached_doc": docs_info["attached_doc"],
         "tmdl_ready": bool(fmt_info["tmdl_ready"]),
         "pbir_ready": bool(fmt_info["pbir_ready"]),
         "pbip_meta": pbip_meta,

@@ -817,13 +817,27 @@
     const isRep = initKind.value === 'report';
     document.getElementById('initSourceWrap').hidden = !isRep;
     document.getElementById('initPbipWrap').hidden = !isRep;
+    document.getElementById('initReqWrap').hidden = !isRep;
+    document.getElementById('initPrdFileWrap').hidden = !isRep;
   }
   initKind.addEventListener('change', syncInitUi);
   syncInitUi();
 
+  async function uploadPrdIfSelected(reportName, fileInputEl) {
+    const f = fileInputEl?.files?.[0];
+    if (!f) return null;
+    const qs = new URLSearchParams({ name: reportName, filename: f.name });
+    return api(`/api/report-doc?${qs.toString()}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: f,
+    });
+  }
+
   document.getElementById('initForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector('button[type="submit"]');
+    const prdInput = document.getElementById('initPrdFile');
     setBusy(btn, true, 'Tworzę...');
     try {
       const res = await api('/api/init', {
@@ -833,14 +847,21 @@
           kind: initKind.value,
           source_type: document.getElementById('initSource').value,
           with_pbip: document.getElementById('initWithPbip').checked,
+          requirements_text: document.getElementById('initRequirements').value.trim() || null,
         },
       });
+      let docRes = null;
+      if (res.kind === 'report') {
+        docRes = await uploadPrdIfSelected(res.name, prdInput);
+      }
       const details = res.kind === 'report'
-        ? `Utworzono raport <strong>${esc(res.name)}</strong>:<br>• Folder raportu: <code>${esc(res.report_dir)}</code><br>• Folder na surowe pliki: <code>${esc(res.raw_dir)}</code>${res.pbip_file ? `<br>• Projekt .pbip: <code>${esc(res.pbip_file)}</code>` : ''}<br><br>W GitHub Copilot możesz teraz wpisać: <code>/new-report ${esc(res.name)}</code>`
+        ? `Utworzono raport <strong>${esc(res.name)}</strong>:<br>• Folder raportu: <code>${esc(res.report_dir)}</code><br>• Folder na surowe pliki: <code>${esc(res.raw_dir)}</code><br>• PRD i historia sesji: <code>${esc(res.prd_file)}</code> · <code>${esc(res.changelog_file)}</code>${docRes ? `<br>• Załączono wymagania: <code>${esc(docRes.saved_path)}</code>` : ''}${res.pbip_file ? `<br>• Projekt .pbip: <code>${esc(res.pbip_file)}</code>` : ''}<br><br>W GitHub Copilot wpisz: <code>/new-report ${esc(res.name)}</code> (lub później <code>/continue-report ${esc(res.name)}</code>)`
         : `Utworzono przepis: <code>${esc(res.created_path)}</code>`;
       document.getElementById('initResult').innerHTML = `<div class="notice">${details}</div>`;
       toast(`Utworzono ${res.name}`);
       document.getElementById('initName').value = '';
+      document.getElementById('initRequirements').value = '';
+      if (prdInput) prdInput.value = '';
       await refreshAll();
     } catch (err) {
       document.getElementById('initResult').innerHTML = `<div class="notice err">${esc(err.message)}</div>`;
@@ -857,6 +878,8 @@
     const srcPath = document.getElementById('adoptSourcePath').value.trim();
     const pbixInput = document.getElementById('adoptPbixFile');
     const pbixFile = pbixInput.files?.[0];
+    const adoptReq = document.getElementById('adoptRequirements').value.trim() || null;
+    const adoptPrdInput = document.getElementById('adoptPrdFile');
     if (!srcPath && !pbixFile) {
       toast('Podaj ścieżkę do .pbip/.pbix albo wybierz plik .pbix', 'err');
       return;
@@ -866,6 +889,7 @@
       let res;
       if (pbixFile && !srcPath) {
         const qs = new URLSearchParams({ name, filename: pbixFile.name, source_type: 'local_file' });
+        if (adoptReq) qs.set('requirements', adoptReq);
         res = await api(`/api/adopt-pbix?${qs.toString()}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/octet-stream' },
@@ -874,19 +898,29 @@
       } else {
         res = await api('/api/init', {
           method: 'POST',
-          json: { name, kind: 'report', source_type: 'local_file', from_existing: srcPath },
+          json: {
+            name,
+            kind: 'report',
+            source_type: 'local_file',
+            from_existing: srcPath,
+            requirements_text: adoptReq,
+          },
         });
       }
+      const docRes = await uploadPrdIfSelected(res.name, adoptPrdInput);
       const warns = (res.validation_warnings || []).map((w) => `<div class="notice warn">${esc(w)}</div>`).join('');
       const errs = (res.validation_errors || []).map((er) => `<div class="notice err">${esc(er)}</div>`).join('');
+      const prdLine = `<br>• PRD i historia sesji: <code>app/reports/${esc(res.name)}/PRD.md</code> · <code>CHANGELOG.md</code>${docRes ? `<br>• Załączono wymagania: <code>${esc(docRes.saved_path)}</code>` : ''}`;
       const summary = res.mode === 'pbix'
-        ? `Zaadoptowano <strong>.pbix</strong> jako <code>${esc(res.name)}</code>:<br>• Kopia bazowa: <code>${esc(res.pbix_file)}</code><br>• Strony: ${(res.pbix_meta?.pages || []).length}, wizualizacje: ${res.pbix_meta?.total_visuals ?? 0}<br><br>Następny krok: otwórz plik w Power BI Desktop → <strong>File → Save As → .pbip</strong> (TMDL + PBIR) do <code>app/reports/${esc(res.name)}/pbip/</code>, a potem zrób commit bazowy!`
-        : `Zaadoptowano <strong>.pbip</strong> jako <code>${esc(res.name)}</code>:<br>• Projekt: <code>${esc(res.pbip_file)}</code><br>• TMDL: ${res.tmdl_ready ? 'OK' : 'wymaga konwersji'} · PBIR: ${res.pbir_ready ? 'OK' : 'wymaga konwersji'}<br><br><strong>Ważne:</strong> Zrób lokalny commit bazowy PRZED zmianami agenta, aby <code>pbi pbip diff ${esc(res.name)}</code> wykrywał każdą regresję względem działającego oryginału!`;
+        ? `Zaadoptowano <strong>.pbix</strong> jako <code>${esc(res.name)}</code>:<br>• Kopia bazowa: <code>${esc(res.pbix_file)}</code>${prdLine}<br>• Strony: ${(res.pbix_meta?.pages || []).length}, wizualizacje: ${res.pbix_meta?.total_visuals ?? 0}<br><br>Następny krok: otwórz plik w Power BI Desktop → <strong>File → Save As → .pbip</strong> (TMDL + PBIR) do <code>app/reports/${esc(res.name)}/pbip/</code>, a potem zrób commit bazowy!`
+        : `Zaadoptowano <strong>.pbip</strong> jako <code>${esc(res.name)}</code>:<br>• Projekt: <code>${esc(res.pbip_file)}</code>${prdLine}<br>• TMDL: ${res.tmdl_ready ? 'OK' : 'wymaga konwersji'} · PBIR: ${res.pbir_ready ? 'OK' : 'wymaga konwersji'}<br><br><strong>Ważne:</strong> Zrób lokalny commit bazowy PRZED zmianami agenta, a potem użyj <code>/continue-report ${esc(res.name)}</code>!`;
       document.getElementById('adoptResult').innerHTML = `<div class="notice">${summary}</div>${warns}${errs}`;
       toast(`Zaadoptowano raport '${res.name}' (${res.mode})`);
       document.getElementById('adoptName').value = '';
       document.getElementById('adoptSourcePath').value = '';
+      document.getElementById('adoptRequirements').value = '';
       pbixInput.value = '';
+      if (adoptPrdInput) adoptPrdInput.value = '';
       await refreshAll();
     } catch (err) {
       document.getElementById('adoptResult').innerHTML = `<div class="notice err">${esc(err.message)}</div>`;
