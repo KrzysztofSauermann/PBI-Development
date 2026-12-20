@@ -11,7 +11,7 @@ Continue working on `app/reports/<report-name>/` cleanly across sessions without
 2. **Inspect current state compactly:** Run `pbi --actor github-copilot pbip inspect <report-name> --json` and `pbi --actor github-copilot pbip diff <report-name>`.
 3. **Adapt to changing requirements on the fly:**
    - Work directly from the user's prompt (requirements change mid-development — update/create `PRD.md` asynchronously as decisions emerge rather than demanding a complete spec upfront).
-   - Ask concise clarifying questions ONLY when genuinely blocked (e.g. ambiguous KPI formula, unconfirmed UI/UX style on a new page, or missing source data).
+   - Ask concise clarifying questions ONLY when genuinely blocked (e.g. ambiguous KPI formula or missing source data). If the report already has a theme JSON, background image, or existing visual style, reuse it without asking UI questions.
 4. **Execute strictly to the goal:** Implement only the requested changes (no unrequested extras). Respect existing `lineageTag`s, avoid duplicate measures, and keep measure count minimal.
 5. **Verify & record session handoff:**
    - Run `pbi --actor github-copilot pbip diff <report-name> --strict` and `pbi --actor github-copilot flow run local-ci`.

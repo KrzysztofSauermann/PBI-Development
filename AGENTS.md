@@ -26,7 +26,7 @@ Reply in **Polish** when the user writes in Polish; keep code, YAML keys, DAX/TM
 
 ## Critical Report Authoring Rules (MUST FOLLOW)
 
-1. **UI/UX & visual style first:** Visual quality is top corporate priority. Before designing a new report or making major layout/visual changes, ask the user about visual style (theme/colors, audience, density, KPI/filter layout, label language) or offer reusing an existing report's style from `app/reports/`.
+1. **UI/UX & visual style:** Visual quality is top corporate priority. **First check if the report already provides a theme JSON / background image** (`pbip/*.Report/StaticResources/` or `docs/`) **or already exists with an established style** — if so, reuse it directly **without asking UI questions**. Ask about visual style (theme, audience, density, KPI/filter layout, language) or offer reusing another report from `app/reports/` **only when no theme/style is supplied**.
 2. **No duplicate measures & minimal count:** Always inspect existing measures first (`pbi pbip inspect <report> --json` / `*.tmdl`). Never create a measure that duplicates an existing calculation; minimize total measure count (`VAR`, base measures, Field Parameters, Calculation Groups).
 3. **Measure naming standard:**
    - **Existing report:** Match its current naming convention (language, prefixes/suffixes, casing, folders, formats).

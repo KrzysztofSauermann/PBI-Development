@@ -6,7 +6,7 @@ applyTo: 'app/reports/**/pbip/**'
 
 # PBIP / TMDL / PBIR Technical Rules
 
-Enforce all **4 Critical Report Authoring Rules** and **Focus & Conciseness** rules from `AGENTS.md` (ask UI/UX style, inspect existing measures first via `pbi pbip inspect <r> --json`, no duplicates, match/confirm naming, lessons-learned prompt only after major changes).
+Enforce all **Critical Report Authoring Rules** and **Focus & Conciseness** rules from `AGENTS.md` (reuse provided theme JSON / background image / existing report UI without asking; ask UI/UX only when none is supplied; inspect existing measures first via `pbi pbip inspect <r> --json`; no duplicates; match/confirm naming; lessons-learned prompt only after major changes).
 
 - **TAB indentation ONLY in `.tmdl`** — spaces break Power BI Desktop and fail `pbi pbip validate`.
 - **Keep `lineageTag` GUIDs stable** on existing tables, columns, measures, and relationships so report visuals keep bindings.

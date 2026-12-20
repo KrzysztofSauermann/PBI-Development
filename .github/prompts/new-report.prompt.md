@@ -7,10 +7,10 @@ agent: 'agent'
 
 Create and scaffold a new Power BI report in this monorepo using the `pbi` CLI and our `app/` vs `data/` architecture.
 
-1. **Inspect existing reports for style references FIRST:** Check `app/reports/` to see what existing reports already exist (their measure naming conventions in `pbip/*/definition/tables/*.tmdl` and visual styles/themes in `pbip/*.Report/`).
-2. **Ask the user before designing visuals or writing measures (UI/UX & naming are critical):**
-   - Ask about the **visual style & UI/UX** (brand colors/theme, audience, layout density, KPI & filter placement, label language).
-   - Ask about the **measure naming convention**, proposing concrete styles observed in existing reports under `app/reports/` (e.g., *"Czy przyjąć styl pisania miarek i styl wizualny z raportu `<nazwa>`?"*), so the user can confirm or specify a different convention.
+1. **Check supplied UI assets & existing reports FIRST:** Check whether the user supplied a Power BI **theme JSON** and/or **background image** (in `pbip/*.Report/StaticResources/`, `docs/`, or `app/templates/`) and inspect existing reports under `app/reports/` for measure naming references.
+2. **Ask only what is missing before designing visuals or writing measures:**
+   - **UI/UX:** If a theme JSON and/or background image is already provided, **use it directly without asking UI questions**. Otherwise ask about visual style (theme, audience, density, KPI/filter placement, label language) or offer reusing an existing report's style.
+   - **Measure naming:** Propose concrete styles observed in existing reports under `app/reports/` (e.g., *"Czy przyjąć styl pisania miarek z raportu `<nazwa>`?"*), so the user can confirm or specify another convention.
 3. Run `pbi --actor github-copilot init <report-name>` (pass `--prd <file>` or `--requirements "..."` if the user gave a brief/file).
 4. **Living `PRD.md` (optional, non-blocking):** Record whatever requirements exist so far into `app/reports/<report-name>/PRD.md` and ask concisely only what is needed to start. Never demand a full upfront PRD — update `PRD.md` as requirements evolve during development.
 5. Check if raw files exist in `data/01_raw/<report-name>/` (`pbi inspect <file> --json`), or tell the user the exact drop folder path.

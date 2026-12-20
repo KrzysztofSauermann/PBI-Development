@@ -120,8 +120,9 @@ def build_prd_markdown(
         "- **Zakres zmian w bieżącej iteracji:** _TODO_",
         "",
         "## 2. Standard wizualny (UI/UX) i nazewnictwo miarek DAX",
-        "- **Styl wizualny / paleta / język etykiet:** "
-        "_TODO (zapytaj użytkownika przed edycją stron!)_",
+        "- **Styl wizualny / theme JSON / background image:** "
+        "_Jeśli raport ma już theme JSON, background image lub istniejący styl — użyj bez "
+        "dopytywania; inaczej doprecyzuj z użytkownikiem._",
         "- **Standard nazewnictwa miarek DAX:** "
         "_TODO (dopasuj do istniejącego raportu lub potwierdź wzorzec)_",
         "- **Wzorcowy raport (opcjonalnie):** _brak_",

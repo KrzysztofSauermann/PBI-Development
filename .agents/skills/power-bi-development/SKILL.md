@@ -10,9 +10,10 @@ description: >-
 
 ## 0. Critical Report Authoring Rules (MUST FOLLOW)
 
-1. **Visual Style, UI & UX — Always Ask First:**
-   - UI and UX are **very important** in the company. Never guess or silently improvise report aesthetics.
-   - Before building a new report or making major visual/layout changes, **ask the user about the expected visual style** (colors/brand theme, target audience, layout density, KPI & filter placement, label language) and offer to reuse the visual style of an existing report in `app/reports/`.
+1. **Visual Style, UI & UX — Reuse Provided Assets First:**
+   - UI and UX are **very important** in the company.
+   - **Check first** if the report already provides a **theme JSON** and/or **background image** (in `*.Report/StaticResources/`, `docs/`, or `app/templates/`) or is an **existing report** with established styling — if so, reuse them directly **without asking UI questions**.
+   - **Only when no theme/style is provided** (new report without visual assets, or explicit redesign), ask the user about visual style (colors/brand theme, audience, layout density, KPI & filter placement, label language) or offer reusing an existing report's style from `app/reports/`.
 2. **Zero Duplicate Measures & Minimize Measure Count:**
    - Always inspect all existing measures first (`pbi pbip inspect <report>` and `*.tmdl`) before writing any DAX.
    - **Never write a new measure if an existing measure already performs the same calculation.**
