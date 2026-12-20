@@ -34,6 +34,7 @@ def mini_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             {
                 "recommendations": [
                     "github.copilot",
+                    "github.copilot-chat",
                     "ms-python.python",
                     "analysis-services.TMDL",
                     "grapecity.gc-excelviewer",
@@ -77,14 +78,12 @@ def test_vscode_extension_disk_detection_and_missing_warning(
     fake_home = tmp_path / "fake_home"
     ext_dir = fake_home / ".vscode" / "extensions"
     ext_dir.mkdir(parents=True)
-    (ext_dir / "github.copilot-1.250.0").mkdir()
     (ext_dir / "ms-python.python-2026.1.0-win32-x64").mkdir()
 
     found = _list_vscode_extensions_from_disk(home_dir=fake_home)
-    assert "github.copilot" in found
     assert "ms-python.python" in found
 
-    # Partial install -> non-blocking WARN listing exact missing extensions & critical IDs
+    # Partial install -> non-blocking WARN listing missing extensions (never built-in Copilot!)
     monkeypatch.setattr(
         "pbi_cli.readiness.detect_installed_vscode_extensions",
         lambda: (found, "vscode_extensions_dir"),
@@ -93,11 +92,12 @@ def test_vscode_extension_disk_detection_and_missing_warning(
     assert res_warn["status"] == "warn"
     assert "analysis-services.TMDL" in res_warn["details"]["missing"]
     assert "analysis-services.TMDL" in res_warn["details"]["missing_critical"]
+    assert "github.copilot" not in res_warn["details"]["missing"]
+    assert "github.copilot-chat" not in res_warn["details"]["missing"]
     assert "@recommended" in res_warn["action"]
 
-    # Complete install -> OK
+    # Complete install of non-built-in extensions -> OK even without github.copilot*
     all_ids = {
-        "github.copilot",
         "ms-python.python",
         "analysis-services.tmdl",
         "grapecity.gc-excelviewer",

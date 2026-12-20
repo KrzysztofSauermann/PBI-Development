@@ -39,9 +39,14 @@ from pbi_cli.io_utils import resolve_path
 from pbi_cli.pbip import validate_pbip
 from pbi_cli.runner import validate_pipeline_file
 
+_BUILTIN_VSCODE_EXTENSIONS = frozenset(
+    {
+        "github.copilot",
+        "github.copilot-chat",
+    }
+)
+
 _CRITICAL_VSCODE_EXTENSIONS = (
-    "github.copilot",
-    "github.copilot-chat",
     "ms-python.python",
     "analysis-services.tmdl",
     "redhat.vscode-yaml",
@@ -218,7 +223,12 @@ def _check_vscode_extensions(root: Path) -> dict[str, Any]:
     if ext_json.is_file():
         try:
             data = json.loads(ext_json.read_text(encoding="utf-8"))
-            recommended = [str(x) for x in (data.get("recommendations") or []) if str(x).strip()]
+            recommended = [
+                str(x)
+                for x in (data.get("recommendations") or [])
+                if str(x).strip()
+                and str(x).strip().lower() not in _BUILTIN_VSCODE_EXTENSIONS
+            ]
         except (OSError, json.JSONDecodeError):
             recommended = []
 
